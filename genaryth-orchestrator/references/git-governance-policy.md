@@ -44,8 +44,9 @@ ADR-007 resuelve la paradoja dividiendo la responsabilidad en dos fases compleme
 
 ## 🛡️ 2. Reglas Inmutables de Git para Subagentes
 
-### Regla 1: Staging Quirúrgico Obligatorio (Anti-Chancado)
+### Regla 1: Staging Quirúrgico Obligatorio (Anti-Chancado & Anti-Leaks)
 * **TERMINANTEMENTE PROHIBIDO:** Ejecutar `git add .`, `git add -A` o `git add *` en la raíz del monorepo o proyecto.
+* **BLOQUEO PREVIO A COMMIT (Anti-Secret Leaks ADR-011):** Verificar rigurosamente que ningún archivo de variables de entorno `.env*` diferente a `.env.example` o `.env.*.example` esté preparado en staging (`git status`). Si se detecta cualquier archivo `.env` en el índice, abortar inmediatamente y des-stagear con `git restore --staged <archivo>`.
 * **EJECUCIÓN EXCLUSIVA:** Todo subagente debe ejecutar `git add` únicamente sobre las rutas explícitas de los archivos que modificó o generó dentro de su alcance autorizado:
   - Frontend: `git add apps/web/src/components/...`
   - Backend: `git add apps/api/src/modules/...`

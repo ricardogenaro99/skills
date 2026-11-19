@@ -270,4 +270,27 @@ Para erradicar conflictos de sockets concurrentes (`EADDRINUSE`) al arrancar el 
      - Endpoint directo sin pooler (`....c-13.us-east-1.aws.neon.tech/dbname?schema=myschema&sslmode=require`).
      - Utilizado exclusivamente por Prisma CLI para `prisma db push`, `prisma migrate dev/deploy` y `prisma db seed`.
 
+---
+
+## 🔐 10. Gestión de Variables de Entorno, Secretos y Zero-CORS (ADR-011)
+
+1. **Regla de Oro:** Prohibido commitear archivos `.env` reales con secretos a Git. Solo se versionan archivos `.env.example` saneados con documentación de cada variable.
+2. **Patrón Universal de .gitignore (Whitelist estricto):**
+   ```gitignore
+   # Environment & secrets (Genaryth Standard)
+   .env
+   .env.*
+   !.env.example
+   !.env.*.example
+   ```
+3. **Estrategia de 3 Entornos:**
+   - **Local (`development`):** Archivo `.env` local en la máquina, ignorado en Git. Backend apunta a localhost.
+   - **Dev/Preview (Staging / PRs):** Variables inyectadas por el proveedor cloud (ej. Vercel Dashboard / AWS SSM) con scope "Preview".
+   - **Production:** Variables inyectadas por el proveedor cloud con scope "Production" y encriptación de secretos.
+4. **Taxonomía y Visibilidad:**
+   - **Frontend (Público):** Prefijo obligatorio (`REACT_APP_`, `VITE_`, `NEXT_PUBLIC_`). Cero claves privadas, JWT secrets ni credenciales de BD.
+   - **Backend (Privado):** Variables en mayúsculas (`DATABASE_URL`, `JWT_SECRET`), con validación fail-fast al arrancar mediante esquema Zod.
+5. **Arquitectura Zero-CORS en Despliegues Unificados:**
+   - En despliegues donde front y back conviven bajo un mismo dominio (ej. Vercel Services o CloudFront), el frontend DEBE configurar `ENDPOINT=""` (cadena vacía) para consumir rutas relativas (`/api/...`), eliminando problemas de CORS entre orígenes.
+
 
