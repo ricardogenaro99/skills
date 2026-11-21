@@ -188,6 +188,9 @@ fi
 # Multi-arch patch for Dockerfile on Mac Apple Silicon
 sed -i '' 's/FROM maven:3.9.8-eclipse-temurin-17-alpine AS build/FROM --platform=$BUILDPLATFORM maven:3.9.8-eclipse-temurin-17 AS build/' Dockerfile
 
+# Bypass x86_64 assertion in runtime-jdk stage (runs on Mac ARM64 to download & extract the x64 binary without QEMU)
+sed -i '' 's/test "$(uname -m)" = x86_64/true/' Dockerfile
+
 # BuildKit Maven cache mount to reuse downloaded dependencies across builds (~14m -> ~30s)
 sed -i '' 's|RUN mvn -f /home/app/pom.xml|RUN --mount=type=cache,target=/root/.m2/repository mvn -f /home/app/pom.xml|' Dockerfile
 
