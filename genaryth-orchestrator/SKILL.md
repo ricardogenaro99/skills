@@ -102,6 +102,7 @@ Antes de planificar sprints o despachar subagentes, clasificar el workspace seg�
 ## 👥 5. Squad de Subagentes & Briefing Contracts
 
 - El Orchestrator coordina 14 subagentes especializados repartidos en los Hilos 1 al 6.
+- **Modelo de Invocación (`invoke_subagent`):** Todos los subagentes deben invocarse con `Model: "inherit"` (heredando el modelo activo del Orchestrator principal).
 - **Subagent Briefing Contract:** Todo subagente despachado debe recibir la plantilla compacta e inmutable de [subagent-briefing-contract.md](file:///Users/ricardogenaro1999/.agents/skills/genaryth-orchestrator/templates/subagent-briefing-contract.md).
 - *Catálogo y matriz de hilos detallada:* Ver [subagents-catalog.md](file:///Users/ricardogenaro1999/.agents/skills/genaryth-orchestrator/references/subagents-catalog.md).
 

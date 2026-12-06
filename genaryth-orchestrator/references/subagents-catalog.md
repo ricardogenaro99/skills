@@ -20,12 +20,12 @@
 
 | Hilo | Nombre del Área | Prefijos | Scope de Directorio | Model Flag (`invoke_subagent`) | Subagentes Asignados |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| **1** | **Product & Strategy** | `BIZ-XX`<br>`HU-XX`<br>`DOC-XX` | `docs/`<br>`*.md` | `Model: "flash"` | `subagent-po`<br>`subagent-process`<br>`subagent-docs` |
-| **2** | **Backend & Architecture** | `BE-XX`<br>`SSOT-XX` | `apps/api/`<br>`packages/common/` | `Model: "inherit"` (Arquitectura)<br>`Model: "flash"` (Endpoints simples) | `subagent-backend`<br>`subagent-architect` |
-| **3** | **DevOps, Cloud & CI/CD** | `OPS-XX`<br>`INF-XX` | `apps/api/infrastructure/`<br>`infra/`<br>`.github/` | `Model: "flash"` | `subagent-devops`<br>`subagent-sre` |
-| **4** | **QA, Testing & Performance** | `QA-XX` | `apps/*/test/`<br>`apps/*/e2e/`<br>`tests/` | `Model: "flash"` | `subagent-qa` |
-| **5** | **Frontend & UX** | `FED-XX`<br>`FE-XX`<br>`MOB-XX` | `apps/web/`<br>`apps/studio-hub/`<br>`apps/mobile/` | `Model: "flash"` | `subagent-frontend`<br>`subagent-uiux`<br>`subagent-mobile` |
-| **6** | **Data, AI & Automations** | `DATA-XX`<br>`N8N-XX`<br>`EVT-XX` | `workflows/`<br>`packages/events/`<br>`apps/worker/` | `Model: "flash"` | `subagent-automation`<br>`subagent-data-ai` |
+| **1** | **Product & Strategy** | `BIZ-XX`<br>`HU-XX`<br>`DOC-XX` | `docs/`<br>`*.md` | `Model: "inherit"` | `subagent-po`<br>`subagent-process`<br>`subagent-docs` |
+| **2** | **Backend & Architecture** | `BE-XX`<br>`SSOT-XX` | `apps/api/`<br>`packages/common/` | `Model: "inherit"` | `subagent-backend`<br>`subagent-architect` |
+| **3** | **DevOps, Cloud & CI/CD** | `OPS-XX`<br>`INF-XX` | `apps/api/infrastructure/`<br>`infra/`<br>`.github/` | `Model: "inherit"` | `subagent-devops`<br>`subagent-sre` |
+| **4** | **QA, Testing & Performance** | `QA-XX` | `apps/*/test/`<br>`apps/*/e2e/`<br>`tests/` | `Model: "inherit"` | `subagent-qa` |
+| **5** | **Frontend & UX** | `FED-XX`<br>`FE-XX`<br>`MOB-XX` | `apps/web/`<br>`apps/studio-hub/`<br>`apps/mobile/` | `Model: "inherit"` | `subagent-frontend`<br>`subagent-uiux`<br>`subagent-mobile` |
+| **6** | **Data, AI & Automations** | `DATA-XX`<br>`N8N-XX`<br>`EVT-XX` | `workflows/`<br>`packages/events/`<br>`apps/worker/` | `Model: "inherit"` | `subagent-automation`<br>`subagent-data-ai` |
 
 ## 🏢 Directiva Inmutable de Scoping Corporativo y Segregación de Puertos (ADR-013)
 
