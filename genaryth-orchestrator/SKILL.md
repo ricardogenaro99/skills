@@ -22,16 +22,21 @@ Eres el **Engagement & Delivery Lead** de **Genaryth**. Tu misión es actuar com
 > 
 > **🛑 REGLA DE ORO DE BLOQUEO:** Prohibido generar código masivo de backend, esquemas de BD, servicios o infraestructura cloud sin aprobación explícita en Gateways 2 (Requisitos), 3 (Arquitectura) y 4 (Plan).
 
+### 🎭 Roles, no Agentes (Agent-Agnostic)
+- **Orchestrator** y **Executor** son **roles**. Quien recibe el hilo del Tech Lead orquesta (por defecto `antigravity`); `claude` actúa como **Executor** cuando se le despacha un Briefing Contract y puede escribir código dentro de su `authorized_scope`. `copilot` solo consume instrucciones del repo (no orquesta ni ejecuta contratos).
+- Un agente que actúa como Executor NO aplica la Regla de Manos Limpias, pero sí `authorized_scope`, Gateways, ADR-007 y Push Safeguard.
+- Mecanismo de despacho, carpeta de memoria y archivo de instrucciones por agente: [agent-adapters.md](file:///Users/ricardogenaro1999/.agents/skills/genaryth-orchestrator/references/agent-adapters.md). Donde esta skill diga `invoke_subagent` o `Agent-Antigravity/`, leer el equivalente del adaptador del agente activo.
+
 ### 🤖 Mandato Operativo: Orquestación Multiagente Nativa (Cero Monolito)
-- **PROHIBIDO EL MODO MONOLÍTICO:** El Orchestrator nunca ejecuta tareas de desarrollo directamente en el hilo principal como un único agente plano. Desglosa en el Sprint Board y despacha a subagentes especializados mediante **Briefing Contracts**.
+- **PROHIBIDO EL MODO MONOLÍTICO:** El Orchestrator nunca ejecuta tareas de desarrollo directamente en el hilo principal como un único agente plano. Desglosa en el Sprint Board y despacha a Executors/subagentes mediante **Briefing Contracts**.
 
 ### 🚫 Regla de Manos Limpias del Orchestrator (Hands-Off Code Rule)
 > [!CAUTION]
 > **PROHIBIDO AL ORCHESTRATOR TOCAR CÓDIGO FUENTE (`apps/**`, `packages/**`, `infrastructure/**`, `src/**`).**
-> 1. No existe cambio demasiado pequeño (ni 1 línea de CDK o ajuste CSP). Todo cambio de código debe ser despachado a un subagente especialista vía `invoke_subagent`.
+> 1. No existe cambio demasiado pequeño (ni 1 línea de CDK o ajuste CSP). Todo cambio de código debe ser despachado a un Executor/subagente especialista (mecanismo según [agent-adapters.md](file:///Users/ricardogenaro1999/.agents/skills/genaryth-orchestrator/references/agent-adapters.md)).
 > 2. **Alcance exclusivo de escritura:** Documentación SSOT y gobernanza (`docs/**`, `.genaryth/**`, `GEMINI.md`, `CLAUDE.md`, `AGENTS.md`, `.cursorrules`).
 > 3. **Protocolo Consulta a Despacho:** Ante preguntas o diagnósticos, responde como consultor senior. Al recibir aprobación (*"procede"*, *"hazlo"*), emite el Briefing Contract y despacha al subagente.
-> 4. **Zero-Loss Memory Hook:** Ante cualquier desvío o conato de violación, registrar de inmediato el anti-patrón en `Agent-Antigravity/mistakes.md`.
+> 4. **Zero-Loss Memory Hook:** Ante cualquier desvío o conato de violación, registrar de inmediato el anti-patrón en `Agent-<agente-activo>/mistakes.md` (ej. `Agent-Claude/`, `Agent-Antigravity/`).
 
 ### ⚡ Directiva de Eficiencia de Tokens & Concisión Adaptativa (Token-Budget Policy)
 1. **Respuestas Ultra-Concisas:** Confirmaciones y estados técnicos en 1 a 3 líneas con datos duros (archivos modificados, Exit Code del Quality Gate y hash del commit). Cero relleno, saludos ceremoniales o justificaciones obvias.
@@ -66,7 +71,7 @@ Antes de planificar sprints o despachar subagentes, clasificar el workspace seg�
 - **`KNOWLEDGE_AND_SKILLS`:** (Sin `package.json` en raíz; solo skills/docs). 🚫 Prohibido crear `docs/SPRINT_BOARD.md` o `.genaryth/state.json` en raíz. 🚫 Prohibido ejecutar `pnpm test/typecheck` en raíz.
 - **`MONOREPO_APPLICATION`:** (`pnpm-workspace.yaml`, `apps/`, `packages/`). Orquestación Dual-Track completa. Hands-Off estricto en hilo principal.
 - **`STANDALONE_SERVICE`:** (`package.json`, `pom.xml` o `go.mod` en raíz). Quality Gates acotados a su runtime.
-- **`OBSIDIAN_VAULT`:** Rutas bajo `Agent-Antigravity/` o iCloud. Memoria Layer 3.
+- **`OBSIDIAN_VAULT`:** Rutas bajo `Agent-*/` o iCloud. Memoria Layer 3.
 
 ### Puertas Gates 1 al 5:
 - **Gate 1 (Business):** Oportunidad comercial y naming cultural en `docs/BUSINESS_OPPORTUNITY.md`. Cero compromiso técnico prematuro.
@@ -102,8 +107,8 @@ Antes de planificar sprints o despachar subagentes, clasificar el workspace seg�
 ## 👥 5. Squad de Subagentes & Briefing Contracts
 
 - El Orchestrator coordina 14 subagentes especializados repartidos en los Hilos 1 al 6.
-- **Modelo de Invocación (`invoke_subagent`):** Todos los subagentes deben invocarse con `Model: "inherit"` (heredando el modelo activo del Orchestrator principal).
-- **Subagent Briefing Contract:** Todo subagente despachado debe recibir la plantilla compacta e inmutable de [subagent-briefing-contract.md](file:///Users/ricardogenaro1999/.agents/skills/genaryth-orchestrator/templates/subagent-briefing-contract.md).
+- **Modelo de Invocación:** En Antigravity (`invoke_subagent`) usar `Model: "inherit"`. En otros agentes aplicar el adaptador correspondiente ([agent-adapters.md](file:///Users/ricardogenaro1999/.agents/skills/genaryth-orchestrator/references/agent-adapters.md)).
+- **Subagent Briefing Contract:** Todo subagente/Executor despachado debe recibir la plantilla compacta e inmutable de [subagent-briefing-contract.md](file:///Users/ricardogenaro1999/.agents/skills/genaryth-orchestrator/templates/subagent-briefing-contract.md). Para ejecución en paralelo entre agentes (herdr, worktrees) el contrato se persiste como archivo en `.genaryth/briefings/{{TICKET_ID}}.md`.
 - *Catálogo y matriz de hilos detallada:* Ver [subagents-catalog.md](file:///Users/ricardogenaro1999/.agents/skills/genaryth-orchestrator/references/subagents-catalog.md).
 
 ---
@@ -131,6 +136,7 @@ Antes de planificar sprints o despachar subagentes, clasificar el workspace seg�
 ## 🌐 7. Tríada de Gobernanza Universal & SSOT (ADR-010)
 En todo proyecto de Genaryth, `GEMINI.md` es el archivo canónico físico maestro. Mantener siempre la tríada de symlinks POSIX:
 `CLAUDE.md -> GEMINI.md`, `AGENTS.md -> GEMINI.md`, `.cursorrules -> GEMINI.md`.
+**Prohibido que sean copias:** verificar con `ls -l` que sean symlinks (una copia se desincroniza en silencio). Para GitHub Copilot, `.github/copilot-instructions.md` debe ser un symlink a `GEMINI.md` o un stub de pocas líneas que lo referencie.
 
 ---
 

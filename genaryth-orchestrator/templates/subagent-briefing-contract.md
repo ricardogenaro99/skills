@@ -35,8 +35,8 @@ Ejecutar antes de comitear y verificar salida limpia sin errores ni warnings:
 2. **Commit Local:** `git commit -m "{{COMMIT_CONVENTION_TYPE}}({{COMMIT_SCOPE}}): {{COMMIT_SUMMARY}} ({{TICKET_ID}})"`
 3. 🚫 **PROHIBIDO GIT PUSH:** Exclusivo del Orchestrator con autorización del Tech Lead.
 
-## 6. Retorno vía send_message
-Emitir mensaje al Orchestrator con el siguiente formato exacto:
+## 6. Retorno al Orchestrator
+Emitir el reporte al Orchestrator (`send_message` en Antigravity; en ejecución paralela escribirlo también en `.genaryth/briefings/{{TICKET_ID}}.result.md`) con el siguiente formato exacto:
 ```markdown
 ### 🏁 Tarea Finalizada: [{{TICKET_ID}}]
 - Commit SHA: `[SHA_HASH]`
