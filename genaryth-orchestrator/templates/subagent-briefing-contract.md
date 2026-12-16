@@ -36,7 +36,7 @@ Ejecutar antes de comitear y verificar salida limpia sin errores ni warnings:
 3. 🚫 **PROHIBIDO GIT PUSH:** Exclusivo del Orchestrator con autorización del Tech Lead.
 
 ## 6. Retorno al Orchestrator
-Emitir el reporte al Orchestrator (`send_message` en Antigravity; en ejecución paralela escribirlo también en `.genaryth/briefings/{{TICKET_ID}}.result.md`) con el siguiente formato exacto:
+Emitir el reporte al Orchestrator (`send_message` en Antigravity; como respuesta final del subagente en Claude `Agent`; en ejecución paralela escribirlo también en `.genaryth/briefings/{{TICKET_ID}}.result.md`) con el siguiente formato exacto. No editar `docs/SPRINT_BOARD.md`: lo actualiza solo el Orchestrator.
 ```markdown
 ### 🏁 Tarea Finalizada: [{{TICKET_ID}}]
 - Commit SHA: `[SHA_HASH]`

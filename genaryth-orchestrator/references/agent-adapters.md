@@ -5,7 +5,7 @@ La skill define **roles** (Orchestrator / Executor). Esta tabla traduce cada rol
 | Agente | Rol habitual | Despacho / ejecución | Memoria Obsidian | Instrucciones que lee |
 | :--- | :--- | :--- | :--- | :--- |
 | `antigravity` | Orchestrator | `invoke_subagent` con `Model: "inherit"` y Briefing Contract | `Agent-Antigravity/` | `GEMINI.md` |
-| `claude` | Executor (u Orchestrator si recibe el hilo) | Como Executor: lee el contrato y escribe dentro de `authorized_scope`. Como Orchestrator: herramienta `Agent` o panel herdr | `Agent-Claude/` | `CLAUDE.md` (symlink a `GEMINI.md`) + `~/.claude/rules/claude-agent.md` |
+| `claude` | Executor (u Orchestrator si recibe el hilo) | Como Executor: lee el contrato y escribe dentro de `authorized_scope`. Como Orchestrator: herramienta `Agent` (ver «Claude como Orchestrator») o panel herdr | `Agent-Claude/` | `CLAUDE.md` (symlink a `GEMINI.md`) + `~/.claude/rules/claude-agent.md` |
 | `copilot` (Free) | Ninguno (solo asistencia en editor) | No despacha ni recibe contratos | Ninguna | `.github/copilot-instructions.md` → `GEMINI.md` |
 | `shelbot` / `rimacbot` | Fuera de la orquestación de código | — | `Agent-Shelbot/` / `Agent-Rimacbot/` | — |
 
@@ -13,6 +13,14 @@ La skill define **roles** (Orchestrator / Executor). Esta tabla traduce cada rol
 - Cada agente escribe memoria **solo** en su carpeta `Agent-<id>/`. `Agent-Shared/` solo ante cambio de estado de proyectos o ADR.
 - Push Safeguard, ADR-007 y `authorized_scope` aplican igual a todos los Executors.
 - Un Executor no re-despacha trabajo a otros agentes; reporta al Orchestrator.
+
+## Claude como Orchestrator
+- **Despacho:** herramienta `Agent`. El prompt es el Briefing Contract completo (el subagente arranca sin contexto). Elegir `subagent_type` `general-purpose` salvo que haya un agente más específico; el rol (`subagent-backend`, etc.) va en el contrato (§ cabecera «Rol»). La instrucción de despachar viene de `CLAUDE.md` (modo Genaryth) y de la orden del Tech Lead; no requiere pedirla de nuevo.
+- **Retorno:** llega como resultado de la herramienta `Agent`; no existe `send_message`. El Orchestrator verifica el SHA (`git rev-parse --verify`) antes de dar el ticket por cerrado.
+- **Paralelismo:** varias llamadas `Agent` en un mismo mensaje solo si los `authorized_scope` son disjuntos. Para aislar staging, un worktree por contrato.
+- **Tablero:** `docs/SPRINT_BOARD.md` manda en tickets de desarrollo; solo el Orchestrator lo actualiza.
+- **Memoria:** `Agent-Claude/`. Correcciones del Tech Lead → `mistakes.md` en el mismo turno.
+- **Sin atribución:** commits, PRs y docs sin firma de Claude (regla global de `claude-agent.md`).
 
 ## Preparación para herdr (multiagente en paralelo)
 Estado: preparado, **no activado**. No hay flujo herdr probado; no inventar comandos.
