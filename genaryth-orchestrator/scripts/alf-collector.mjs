@@ -11,7 +11,7 @@
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { resolve, join, relative } from 'node:path';
 
-const GITHUB_ROOT = resolve(process.env.HOME || '', 'Documents/GitHub/ricardogenaro99');
+const GITHUB_ROOT = resolve(process.env.HOME || '', 'dev/GitHub/ricardogenaro99');
 
 function discoverGenarythRepos(baseDir, depth = 0, maxDepth = 2) {
   const repos = [];

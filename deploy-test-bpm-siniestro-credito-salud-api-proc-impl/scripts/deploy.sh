@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
-REPO_DIR="${RIMAC_BPM_REPO:-/Users/ricardogenaro1999/Documents/GitHub/rimac/bpm-siniestro-credito-salud-api-proc-impl}"
+REPO_DIR="${RIMAC_BPM_REPO:-/Users/ricardogenaro1999/dev/GitHub/rimac/bpm-siniestro-credito-salud-api-proc-impl}"
 REGION="us-east-1"
 ACCOUNT_ID="438323272304"
 ECR_REPO="bpm-siniestros-salud-api-proc"

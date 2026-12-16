@@ -10,7 +10,7 @@ Está 100% desacoplada del repositorio de trabajo de Rimac (no crea archivos ni 
 
 ## Ubicación del Script y del CLI
 El script bash de ejecución reside en:
-* **Script dentro de la Skill:** `~/Documents/GitHub/ricardogenaro99/skills/deploy-test-bpm-siniestro-credito-salud-api-proc-impl/scripts/deploy.sh`
+* **Script dentro de la Skill:** `~/dev/GitHub/ricardogenaro99/skills/deploy-test-bpm-siniestro-credito-salud-api-proc-impl/scripts/deploy.sh`
 * **Acceso CLI en PATH:** `deploy-test-bpm-siniestro-credito-salud-api-proc-impl` (enlace simbólico en `~/.local/bin/`).
 
 ---
