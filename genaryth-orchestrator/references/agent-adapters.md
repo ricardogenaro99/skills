@@ -65,7 +65,8 @@ El harness (`interceptor-rules.json`, `pre-write-guard.ts`) es hoy una **librer�
 ## 8. Preparación para herdr (multiagente en paralelo)
 Estado: preparado, **no activado**. No hay flujo herdr probado; no inventar comandos.
 1. Un panel/worktree por Briefing Contract; cada uno toma `.genaryth/briefings/<TICKET>.md`.
-2. `authorized_scope` mutuamente disjuntos (ver Parallel-Dispatch Guardrail), verificado con `node scripts/contract-lint.mjs --dir .genaryth/briefings` antes de despachar. Contratos sobre `packages/common/**` o `package.json` van en secuencia.
+2. `authorized_scope` mutuamente disjuntos (ver Parallel-Dispatch Guardrail), verificado con `node scripts/contract-lint.mjs --dir .genaryth/briefings` antes de despachar.
+   **Claim (M-10):** justo antes de despachar, el Orchestrator ejecuta `node scripts/contract-claim.mjs claim --ticket <ID> --owner <agente> [--worktree <ruta>] --apply` (dry-run sin `--apply`). Solo reclama contratos `OPEN` con frontmatter, rechaza un segundo claim de otro owner y un claim que solape con contratos ya `CLAIMED`. Si el Executor falla: `contract-claim.mjs release --ticket <ID>`. El cierre (`DONE`) lo hace `state-sync`. Con `--worktree`, el hook de M-03 resuelve el contrato por el `cwd` del subagente. Límite: no hay bloqueo real entre procesos (se relee el archivo antes de escribir y se aborta si cambió); en paralelo real, un claim por worktree y el conflicto aparece al mergear. Contratos sobre `packages/common/**` o `package.json` van en secuencia.
 3. Un worktree por panel para evitar colisiones de staging.
 4. El retorno (§6 del contrato) se escribe en `.genaryth/briefings/<TICKET>.result.md` además de reportarse al Orchestrator.
 5. Cuando se adopte herdr, documentar aquí el comando real de despacho y el hook de estado (`~/.claude/hooks/herdr-agent-state.sh` ya está instalado para Claude).

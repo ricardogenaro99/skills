@@ -12,7 +12,7 @@ El contrato persistido en `.genaryth/briefings/<TICKET>.md` abre con este frontm
 | `authorized_scope` | ✅ | Lista de globs (`apps/api/src/**`) |
 | `quality_gate` | ✅ | Lista de comandos con Exit Code 0 |
 | `base_sha` | ✅ | SHA desde el que parte el trabajo |
-| `status` | ✅ | `OPEN` \| `CLAIMED` \| `DONE` (claim: M-10) |
+| `status` | ✅ | `OPEN` \| `CLAIMED` \| `DONE`. Ciclo: `OPEN` →(`contract-claim claim`)→ `CLAIMED` →(`state-sync`)→ `DONE`; `contract-claim release` devuelve `CLAIMED` a `OPEN` |
 | `return_path` | ✅ | Dónde escribir el retorno (`.genaryth/briefings/<TICKET>.result.md`) |
 | `owner`, `worktree`, `depends_on`, `branch` | opcional | `depends_on`: lista de tickets; un solape con un contrato del que depende es aviso, no error |
 

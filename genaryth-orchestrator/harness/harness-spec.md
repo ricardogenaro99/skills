@@ -204,6 +204,9 @@ Aplica `interceptor-rules.json` en tiempo de ejecución a los **subagentes** de 
 ```
 Fase B (enforcing): quitar `GENARYTH_HOOK_MODE=log` tras revisar el log con un subagente de prueba. Autochequeo: `node harness/hooks/claude-pretooluse.mjs --self-check`.
 
+### 6.1.2 Contract Claim (`scripts/contract-claim.mjs`)
+`claim` (OPEN → CLAIMED con `owner` y `worktree`) y `release` (→ OPEN). Dry-run por defecto; `--apply` escribe de forma atómica tras releer el archivo. Rechaza claims de contratos `LEGACY`, de otro owner o que solapen scopes con contratos `CLAIMED`. Cubierto por el self-test, incluida la resolución de contrato del hook por worktree.
+
 ### 6.2 Multi-Agent Benchmark Runner (`runner.ts` & `harness-cli.sh`)
 CLI con **dos modos que miden cosas distintas**:
 

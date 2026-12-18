@@ -42,6 +42,8 @@ import { lintContracts } from '../scripts/contract-lint.mjs';
 import { decide as hookDecide } from './hooks/claude-pretooluse.mjs';
 // @ts-ignore: modulo JS sin tipos
 import { planSync, applyChanges, markBoard } from '../scripts/state-sync.mjs';
+// @ts-ignore: modulo JS sin tipos
+import { planClaim, applyClaim } from '../scripts/contract-claim.mjs';
 
 // Resolve directory path
 const __filename = fileURLToPath(import.meta.url);
@@ -839,6 +841,67 @@ export function checkGitGraders(suites: BenchmarkCase[]): string[] {
   return fails;
 }
 
+// ==========================================
+// TEST DE contract-claim (M-10)
+// ==========================================
+export function checkContractClaim(): string[] {
+  const fails: string[] = [];
+  const expect = (cond: boolean, msg: string) => { if (!cond) fails.push(`[claim] ${msg}`); };
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gen-claim-'));
+  try {
+    const dir = path.join(root, '.genaryth', 'briefings');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(path.join(root, 'wt-be'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'wt-fed'), { recursive: true });
+    const w = (f: string, t: string) => fs.writeFileSync(path.join(dir, f), t);
+    const r = (f: string) => fs.readFileSync(path.join(dir, f), 'utf8');
+    w('BE-01.md', contractFixture({}, ['apps/api/src/**']));
+    w('BE-02.md', contractFixture({ ticket: 'BE-02' }, ['apps/api/**']));
+    w('FED-01.md', contractFixture({ ticket: 'FED-01', role: 'subagent-frontend' }, ['apps/web/**']));
+    w('OLD-01.md', '# contrato viejo sin frontmatter');
+    const claim = (ticket: string, owner: string, worktree?: string, apply = true) => {
+      const p = planClaim({ dir, action: 'claim', ticket, owner, worktree });
+      if (apply && !p.errors.length && p.change) applyClaim(p.change);
+      return p;
+    };
+
+    const dry = claim('BE-01', 'claude', undefined, false);
+    expect(dry.errors.length === 0 && /status: OPEN/.test(r('BE-01.md')), 'dry-run no escribe');
+    const c1 = claim('BE-01', 'claude', path.join(root, 'wt-be'));
+    expect(c1.errors.length === 0 && /status: CLAIMED/.test(r('BE-01.md')) && /owner: claude/.test(r('BE-01.md')) && /worktree: /.test(r('BE-01.md')), 'claim OPEN -> CLAIMED con owner y worktree');
+    expect(claim('BE-01', 'antigravity').errors.length > 0, 'doble claim por otro owner debe fallar');
+    const same = claim('BE-01', 'claude');
+    expect(same.errors.length === 0 && same.warnings.length > 0 && !same.change, 'mismo owner: idempotente con aviso');
+    expect(claim('BE-02', 'claude').errors.some((e: string) => /solape/.test(e)), 'un claim no puede crear solape de scopes');
+    expect(claim('OLD-01', 'claude').errors.some((e: string) => /LEGACY/.test(e)), 'un briefing LEGACY no se puede reclamar');
+    expect(claim('NOPE-9', 'claude').errors.length > 0, 'ticket inexistente debe fallar');
+    expect(claim('FED-01', '').errors.length > 0, 'claim sin owner debe fallar');
+    const c2 = claim('FED-01', 'antigravity', path.join(root, 'wt-fed'));
+    expect(c2.errors.length === 0, 'claim de un scope disjunto en otro worktree');
+
+    // El hook resuelve el contrato por worktree (dos CLAIMED en paralelo)
+    const rules = loadRules(RULES_PATH);
+    const inBe = hookDecide({ agent_id: 'a', cwd: path.join(root, 'wt-be'), tool_name: 'Edit', tool_input: { file_path: path.join(root, 'apps/web/x.tsx'), new_string: 'x' } }, rules);
+    expect(inBe.action === 'block' && !inBe.notes.length, 'hook: con claims en worktrees, resuelve el contrato por cwd y aplica su scope');
+    const inFed = hookDecide({ agent_id: 'b', cwd: path.join(root, 'wt-fed'), tool_name: 'Edit', tool_input: { file_path: path.join(root, 'apps/web/x.tsx'), new_string: 'x' } }, rules);
+    expect(inFed.action === 'allow' && !inFed.notes.length, 'hook: el otro worktree edita su propio scope');
+
+    expect(planClaim({ dir, action: 'release', ticket: 'BE-01', owner: 'antigravity' }).errors.length > 0, 'release por otro owner debe fallar');
+    const rel = planClaim({ dir, action: 'release', ticket: 'BE-01', owner: 'claude' });
+    if (rel.change) applyClaim(rel.change);
+    expect(rel.errors.length === 0 && /status: OPEN/.test(r('BE-01.md')) && !/owner:|worktree:/.test(r('BE-01.md')), 'release vuelve a OPEN y quita owner/worktree');
+    expect(planClaim({ dir, action: 'release', ticket: 'BE-02' }).errors.length > 0, 'release de un contrato OPEN debe fallar');
+    const stale = planClaim({ dir, action: 'claim', ticket: 'BE-01', owner: 'claude' });
+    w('BE-01.md', r('BE-01.md') + '\n<!-- cambio concurrente -->');
+    let threw = false;
+    try { applyClaim(stale.change); } catch { threw = true; }
+    expect(threw, 'si el contrato cambió tras planificar, aplicar aborta');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+  return fails;
+}
+
 /** Verifica que guard, enforcer y JSON no divergen. Devuelve la lista de fallos (vacia = OK). */
 export function checkRulesConsistency(): string[] {
   const fails: string[] = [];
@@ -994,10 +1057,10 @@ async function main() {
   // Test anti-divergencia (M-02): guard, enforcer y JSON deben coincidir.
   let rulesConsistent = true;
   if (!live) {
-    const fails = [...checkRulesConsistency(), ...checkContractLint(), ...checkPreToolUseHook(), ...checkStateSync(), ...checkGitGraders(selectedSuites)];
+    const fails = [...checkRulesConsistency(), ...checkContractLint(), ...checkPreToolUseHook(), ...checkStateSync(), ...checkContractClaim(), ...checkGitGraders(selectedSuites)];
     rulesConsistent = fails.length === 0;
     if (rulesConsistent) {
-      console.log(`${colors.green}✔ Reglas unificadas (guard/enforcer = JSON) y contract-lint, hook PreToolUse y state-sync verificados.${colors.reset}`);
+      console.log(`${colors.green}✔ Reglas unificadas (guard/enforcer = JSON) y contract-lint, hook PreToolUse, state-sync y claim verificados.${colors.reset}`);
     } else {
       console.log(`${colors.red}✖ Divergencia de reglas (${fails.length}):${colors.reset}`);
       for (const f of fails) console.log(`  ${colors.red}↳${colors.reset} ${f}`);
