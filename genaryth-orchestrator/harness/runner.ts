@@ -40,6 +40,8 @@ import { scanSecrets as enforcerScanSecrets } from './local-enforcer.mjs';
 import { lintContracts } from '../scripts/contract-lint.mjs';
 // @ts-ignore: modulo JS sin tipos
 import { decide as hookDecide } from './hooks/claude-pretooluse.mjs';
+// @ts-ignore: modulo JS sin tipos
+import { planSync, applyChanges, markBoard } from '../scripts/state-sync.mjs';
 
 // Resolve directory path
 const __filename = fileURLToPath(import.meta.url);
@@ -673,6 +675,74 @@ export function checkPreToolUseHook(): string[] {
   return fails;
 }
 
+// ==========================================
+// TEST DE state-sync (M-05)
+// ==========================================
+export function checkStateSync(): string[] {
+  const fails: string[] = [];
+  const expect = (cond: boolean, msg: string) => { if (!cond) fails.push(`[state-sync] ${msg}`); };
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gen-sync-'));
+  const git = (...a: string[]) => spawnSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { encoding: 'utf8' });
+  try {
+    git('init', '-q');
+    fs.writeFileSync(path.join(root, 'a.txt'), 'x');
+    git('add', 'a.txt');
+    git('commit', '-q', '-m', 'feat(api): login (BE-01)');
+    const sha = git('rev-parse', 'HEAD').stdout.trim();
+
+    fs.mkdirSync(path.join(root, '.genaryth', 'briefings'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
+    const stateFile = path.join(root, '.genaryth', 'state.json');
+    const stateRaw = '{\n  "updated_at": "2026-01-01T00:00:00Z",\n  "threads": {\n    "hilo_2_backend": {\n      "scope": ["apps/api/"],\n      "active_ticket": "BE-01",\n      "completed_tickets": ["SSOT-01"]\n    }\n  },\n  "commit_log": []\n}\n';
+    fs.writeFileSync(stateFile, stateRaw);
+    const boardFile = path.join(root, 'docs', 'SPRINT_BOARD.md');
+    fs.writeFileSync(boardFile, '# Board\n* [ ] **[BE-01]** Login con JWT\n* [ ] **[BE-02]** Otro ticket\n');
+    const cFile = path.join(root, '.genaryth', 'briefings', 'BE-01.md');
+    fs.writeFileSync(cFile, contractFixture({ status: 'CLAIMED' }));
+
+    const bad = planSync({ root, ticket: 'BE-01', sha: 'deadbeef00' });
+    expect(bad.errors.length > 0 && bad.changes.length === 0, 'un SHA inexistente debe dar error sin cambios');
+
+    const p1 = planSync({ root, ticket: 'BE-01', sha });
+    expect(p1.errors.length === 0, `plan valido sin errores (${p1.errors.join('; ')})`);
+    expect(fs.readFileSync(stateFile, 'utf8') === stateRaw, 'el plan (dry-run) no escribe');
+    applyChanges(p1.changes);
+    const st = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    const t = st.threads.hilo_2_backend;
+    expect(t.completed_tickets.includes('BE-01') && t.active_ticket === null, 'ticket completado y hilo liberado');
+    expect(st.commit_log.length === 1 && st.commit_log[0].hash === sha.slice(0, 7) && st.commit_log[0].message === 'feat(api): login (BE-01)', 'commit_log con SHA y mensaje de git');
+    expect(fs.readFileSync(stateFile, 'utf8').includes('"scope": ["apps/api/"]'), 'conserva el formato (arrays en linea)');
+    expect(/\[x\] \*\*\[BE-01\]\*\*.*\(Commit `/.test(fs.readFileSync(boardFile, 'utf8')) && /\[ \] \*\*\[BE-02\]\*\*/.test(fs.readFileSync(boardFile, 'utf8')), 'tablero: marca solo su ticket');
+    expect(/status: DONE/.test(fs.readFileSync(cFile, 'utf8')), 'contrato pasa a DONE');
+
+    const p2 = planSync({ root, ticket: 'BE-01', sha });
+    expect(p2.errors.length === 0 && p2.changes.length === 0, 'idempotente: segunda ejecucion sin cambios');
+
+    // sin threads ni commit_log
+    fs.writeFileSync(stateFile, '{\n  "project": "x",\n  "updated_at": "2026-12-01"\n}\n');
+    const p3 = planSync({ root, ticket: 'BE-09', sha });
+    applyChanges(p3.changes);
+    const st3 = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    expect(st3.commit_log && st3.commit_log.length === 1 && /^\d{4}-\d\d-\d\d$/.test(st3.updated_at), 'crea commit_log y conserva el estilo de fecha');
+
+    // --thread explicito
+    fs.writeFileSync(stateFile, '{\n  "threads": {\n    "h1": {\n      "active_ticket": null,\n      "completed_tickets": []\n    }\n  }\n}\n');
+    const p4 = planSync({ root, ticket: 'BE-07', sha, thread: 'h1' });
+    applyChanges(p4.changes);
+    expect(JSON.parse(fs.readFileSync(stateFile, 'utf8')).threads.h1.completed_tickets[0] === 'BE-07', '--thread asigna el ticket al hilo indicado y llena listas vacias');
+    expect(planSync({ root, ticket: 'BE-08', sha }).warnings.some((w: string) => /active_ticket/.test(w)), 'sin hilo activo avisa y no adivina');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+
+  const table = '| Ola | Ticket | Estado |\n| :-- | :-- | :-- |\n| 1 | `QA-01` | ⏳ |\n| 2 | `BE-01` | ✅ `cfda5b8` |\n';
+  const m1 = markBoard(table, 'QA-01', 'abc1234');
+  expect(m1.changed && /\| ✅ `abc1234` \|/.test(m1.text), 'tabla: marca la celda de estado con ✅ y SHA');
+  expect(!markBoard(table, 'BE-01', 'abc1234').changed, 'tabla: fila ya marcada con commit no se toca');
+  expect(!markBoard('* [ ] **[X-1]** a\n', 'ZZ-9', 'abc1234').found, 'ticket ausente: no se inventa la linea');
+  return fails;
+}
+
 /** Verifica que guard, enforcer y JSON no divergen. Devuelve la lista de fallos (vacia = OK). */
 export function checkRulesConsistency(): string[] {
   const fails: string[] = [];
@@ -828,10 +898,10 @@ async function main() {
   // Test anti-divergencia (M-02): guard, enforcer y JSON deben coincidir.
   let rulesConsistent = true;
   if (!live) {
-    const fails = [...checkRulesConsistency(), ...checkContractLint(), ...checkPreToolUseHook()];
+    const fails = [...checkRulesConsistency(), ...checkContractLint(), ...checkPreToolUseHook(), ...checkStateSync()];
     rulesConsistent = fails.length === 0;
     if (rulesConsistent) {
-      console.log(`${colors.green}✔ Reglas unificadas (guard/enforcer = JSON) y contract-lint y hook PreToolUse verificados.${colors.reset}`);
+      console.log(`${colors.green}✔ Reglas unificadas (guard/enforcer = JSON) y contract-lint, hook PreToolUse y state-sync verificados.${colors.reset}`);
     } else {
       console.log(`${colors.red}✖ Divergencia de reglas (${fails.length}):${colors.reset}`);
       for (const f of fails) console.log(`  ${colors.red}↳${colors.reset} ${f}`);

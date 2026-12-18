@@ -157,6 +157,17 @@ Al finalizar con éxito una tarea, el Harness coordina la actualización transac
    * Marca el checklist en `docs/SPRINT_BOARD.md` conservando notas previas.
 4. **Liberación de Hilo:** El hilo operativo pasa a estado `IDLE`, listo para el siguiente despacho.
 
+**Implementación (M-05): `scripts/state-sync.mjs`.**
+```bash
+node scripts/state-sync.mjs --project <repo> --ticket BE-01 --sha <sha> [--author <rol>] [--message "..."] [--thread <clave>]          # dry-run: muestra el diff
+node scripts/state-sync.mjs --project <repo> --ticket BE-01 --sha <sha> --apply                                                       # escribe
+```
+- **Dry-run por defecto.** Con errores (SHA inexistente, contrato con otro ticket, hilo inexistente, edición no verificable) no escribe nada y sale con 1.
+- `state.json`: edición **quirúrgica** del texto (conserva arrays en línea, indentación y orden; los `state.json` reales no están en formato `JSON.stringify`). Añade a `completed_tickets` del hilo con ese `active_ticket` (o `--thread`), pone `active_ticket: null`, agrega la entrada a `commit_log` (`hash`, `ticket`, `author`, `message`, `timestamp`) y actualiza `updated_at` conservando su estilo (fecha o ISO). Antes de escribir comprueba que el resultado equivale al esperado.
+- `docs/SPRINT_BOARD.md`: marca `- [ ] **[ID]**` como `[x]` con `(Commit \`sha\`)`, o la celda de estado de una tabla con `✅ \`sha\``. Solo toca la línea del ticket; si no la encuentra avisa y no la inventa. Una línea ya marcada con commit no se modifica.
+- Contrato `.genaryth/briefings/<TICKET>.md` con frontmatter: `status` pasa a `DONE`.
+- Idempotente. No hace `git add`, commit ni push (ADR-007): los archivos quedan sin commitear para staging quirúrgico del Orchestrator.
+
 ---
 
 ## 6. Pre-Write Guardrails & CLI Runner (`runner.ts`)
