@@ -1,78 +1,66 @@
-# Tríada de Gobernanza Universal Multi-Agente mediante Symlinks SSOT (ADR-010)
+# Tríada de Gobernanza Universal Multi-Agente mediante Symlinks SSOT (ADR-010 Rev. 2)
+
+> **Rev. 2 (2026-12-17):** el archivo físico canónico pasa de `GEMINI.md` a `AGENTS.md`. Motivo: `AGENTS.md` es el nombre neutro (no pertenece a ningún proveedor) y Claude es ahora el agente principal. Rev. 1 usaba `GEMINI.md` porque Antigravity era el principal.
 
 ## 1. Contexto & Diagnóstico
-En el ecosistema moderno de desarrollo de software asistido por IA, cada asistente, CLI o entorno de desarrollo (IDE) busca sus directivas de comportamiento y gobernanza en un archivo específico ubicado en la raíz del repositorio:
+Cada asistente, CLI o IDE busca sus directivas en un archivo específico de la raíz del repo:
 
-* **Google Antigravity / Gemini CLI:** Lee exclusivamente `GEMINI.md`.
-* **Claude Code (Anthropic):** Lee exclusivamente `CLAUDE.md`.
-* **Cursor IDE:** Lee prioritariamente `.cursorrules` (o `.cursor/rules`).
-* **OpenCode / Aider / Linux Foundation Standard:** Lee `AGENTS.md`.
+* **Claude Code (Anthropic):** `CLAUDE.md`.
+* **Google Antigravity / Gemini CLI:** `GEMINI.md`.
+* **Cursor IDE:** `.cursorrules` (o `.cursor/rules`).
+* **OpenCode / Aider / estándar abierto:** `AGENTS.md`.
+* **GitHub Copilot:** `.github/copilot-instructions.md`.
 
-### El Riesgo del Drift de Gobernanza
-Mantener cuatro archivos separados genera duplicación masiva, inconsistencias al actualizar reglas (drift de directivas) y degradación de la disciplina de ingeniería.
-Por otro lado, obligar a los desarrolladores o agentes a recordar diferentes nombres de archivo según la herramienta viola el principio de **Single Source of Truth (SSOT)**.
+Mantener varios archivos independientes genera drift de directivas. La solución es un único archivo físico y enlaces simbólicos (SSOT).
+
+> **No verificado:** si una versión concreta de Antigravity, Cursor o Copilot ya lee `AGENTS.md` de forma nativa. La tríada de symlinks no depende de ello: cada agente sigue encontrando su archivo.
 
 ---
 
 ## 2. Decisión de Arquitectura: La Tríada de Symlinks POSIX
-Genaryth Venture Studio instituye la **Tríada de Gobernanza Universal Multi-Agente (ADR-010)**:
-1. **Archivo Físico Maestro Canónico:** `GEMINI.md` en la raíz del repositorio contiene el 100% de la gobernanza viva, la directiva multiagente obligatoria (`genaryth-orchestrator`), los 5 Gateways, la disciplina Git ADR-007 Rev. 2 y los estándares de ingeniería.
-2. **Tríada de Enlaces Simbólicos (Symlinks):** Se generan tres symlinks relativos POSIX apuntando a `GEMINI.md`:
+1. **Archivo Físico Maestro Canónico:** `AGENTS.md` en la raíz contiene el 100% de la gobernanza viva (directiva multiagente `genaryth-orchestrator`, 5 Gateways, Git ADR-007 Rev. 2, estándares).
+2. **Tríada de Symlinks relativos** apuntando a `AGENTS.md`:
    ```bash
-   ln -s GEMINI.md CLAUDE.md
-   ln -s GEMINI.md AGENTS.md
-   ln -s GEMINI.md .cursorrules
+   ln -s AGENTS.md CLAUDE.md
+   ln -s AGENTS.md GEMINI.md
+   ln -s AGENTS.md .cursorrules
    ```
+3. **Transición:** un repo que aún conserva `GEMINI.md` como original sigue siendo válido. Se migra con `scripts/migrate-canonical-to-agents-md.sh <repo> --apply` (dry-run por defecto; exige working tree limpio; no commitea). **Nunca** mantener dos originales a la vez.
 
 ---
 
-## 3. Matriz de Compatibilidad Multi-Plataforma
+## 3. Matriz de Compatibilidad
 
-| Entorno / Asistente | Fabricante / Estándar | Archivo Detectado | Mecanismo de Resolución | Estado Operativo |
-| :--- | :--- | :--- | :--- | :---: |
-| **Google Antigravity** | Google DeepMind | `GEMINI.md` | Archivo físico canónico | ✅ Nativo Canónico |
-| **Gemini CLI** | Google Cloud / DeepMind | `GEMINI.md` | Archivo físico canónico | ✅ Nativo Canónico |
-| **Claude Code** | Anthropic | `CLAUDE.md` | Symlink POSIX a `GEMINI.md` | ✅ Nativo Universal |
-| **Cursor IDE** | Anysphere | `.cursorrules` | Symlink POSIX a `GEMINI.md` | ✅ Nativo Universal |
-| **OpenCode / Aider** | Open Source / Linux Foundation | `AGENTS.md` | Symlink POSIX a `GEMINI.md` | ✅ Nativo Universal |
+| Entorno / Asistente | Archivo que busca | Resolución | Estado |
+| :--- | :--- | :--- | :---: |
+| **Claude Code** | `CLAUDE.md` | Symlink a `AGENTS.md` | ✅ |
+| **Google Antigravity / Gemini CLI** | `GEMINI.md` | Symlink a `AGENTS.md` | ✅ |
+| **Cursor IDE** | `.cursorrules` | Symlink a `AGENTS.md` | ✅ |
+| **OpenCode / Aider** | `AGENTS.md` | Archivo físico canónico | ✅ |
+| **GitHub Copilot** | `.github/copilot-instructions.md` | Symlink a `AGENTS.md` (o stub que lo referencie) | ✅ |
 
 ---
 
 ## 4. Checklist de Kickoff y Auditoría Preventiva
+Todo Orchestrator o subagente de DevOps verifica la tríada en los Quality Gates de inicio:
 
-Todo Orchestrator o subagente de DevOps debe verificar la existencia y salud de los symlinks como parte de los Quality Gates de inicio:
-
-### Script de Inicialización y Reparación Automática
 ```bash
 #!/usr/bin/env bash
-# Verifica y crea la Tríada de Symlinks SSOT si no existen o están rotos
+# Verifica y repara la tríada de symlinks hacia AGENTS.md
 set -euo pipefail
-
-if [ ! -f "GEMINI.md" ]; then
-  echo "❌ Error: GEMINI.md no existe en la raíz del repositorio."
-  exit 1
-fi
-
-for link in "CLAUDE.md" "AGENTS.md" ".cursorrules"; do
-  if [ ! -L "$link" ]; then
-    echo "🔗 Creando symlink: $link -> GEMINI.md"
-    ln -sf GEMINI.md "$link"
+[ -f AGENTS.md ] && [ ! -L AGENTS.md ] || { echo "❌ AGENTS.md debe ser el archivo físico canónico."; exit 1; }
+for link in CLAUDE.md GEMINI.md .cursorrules; do
+  if [ -L "$link" ] && [ "$(readlink "$link")" = "AGENTS.md" ]; then
+    echo "✅ $link -> AGENTS.md"
   else
-    target=$(readlink "$link")
-    if [ "$target" != "GEMINI.md" ]; then
-      echo "⚠️  Corrigiendo symlink desalineado: $link -> GEMINI.md"
-      ln -sf GEMINI.md "$link"
-    else
-      echo "✅ Symlink saludable: $link -> GEMINI.md"
-    fi
+    echo "🔗 Reparando $link -> AGENTS.md"; rm -f "$link"; ln -s AGENTS.md "$link"
   fi
 done
-
-echo "🎉 Tríada de Gobernanza Universal ADR-010 certificada con éxito."
 ```
 
 ---
 
 ## 5. Consideraciones de Git y Sistemas Operativos
-1. **Preservación en Git:** Git versiona los enlaces simbólicos de forma nativa como punteros ligeros de 120000 mode (ej. `120000 78c9c4c... CLAUDE.md`), ocupando solo bytes en disco y sin duplicar contenido en el historial.
-2. **Compatibilidad en Windows / WSL:** Asegurar `git config core.symlinks true` en entornos Windows para prevenir que Git clone los symlinks como archivos planos de texto.
+1. **Preservación en Git:** Git versiona los symlinks como punteros (modo 120000) sin duplicar contenido.
+2. **Windows / WSL:** asegurar `git config core.symlinks true` para que los symlinks no se clonen como archivos de texto plano.
+3. **Drift:** una copia en lugar de un symlink se desincroniza en silencio; verificar con `ls -l`.

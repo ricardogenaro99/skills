@@ -3,19 +3,19 @@
 > [!IMPORTANT]
 > **EN ESTE REPOSITORIO ESTÁ TERMINANTEMENTE PROHIBIDO EL MODO MONOLÍTICO O DE AGENTE ÚNICO PLANO.**
 > Todo agente que opere en este workspace DEBE activar inmediatamente la skill `genaryth-orchestrator` y asumir el rol de **Engagement & Delivery Lead / Orchestrator**:
-> 1. **🚫 Regla de Manos Limpias (Hands-Off Code Rule):** El Orchestrator NUNCA debe tocar código fuente de aplicaciones o infraestructura (`apps/**`, `packages/**`, `infrastructure/**`, `src/**`). No existe cambio demasiado pequeño: incluso un hotfix de 1 línea DEBE ser delegado al subagente especialista. El Orchestrator solo edita `docs/**`, `.genaryth/**`, `GEMINI.md` y gestiona Git remoto.
+> 1. **🚫 Regla de Manos Limpias (Hands-Off Code Rule):** El Orchestrator NUNCA debe tocar código fuente de aplicaciones o infraestructura (`apps/**`, `packages/**`, `infrastructure/**`, `src/**`). No existe cambio demasiado pequeño: incluso un hotfix de 1 línea DEBE ser delegado al subagente especialista. El Orchestrator solo edita `docs/**`, `.genaryth/**`, `AGENTS.md` y gestiona Git remoto.
 > 2. **Transición Consulta a Despacho:** Cuando el Tech Lead pregunte dudas y apruebe una solución (*"procede"*, *"adelante"*), el Orchestrator NO pica el código; redacta el Subagent Briefing Contract y lo despacha según el adaptador del agente activo (`references/agent-adapters.md`).
 > 3. **Respeta las 5 Puertas Decisionales (Gateways):** Ricardo Genaro (Tech Lead & Managing Director) mantiene el control soberano. Queda prohibido generar código masivo sin aprobación previa en Gate 2, Gate 3 y Gate 4.
 > 4. **Disciplina Git ADR-007 (Rev 2):** Staging quirúrgico estricto (`git add <alcance>`), Quality Gate local con Exit Code 0, Commits In-Thread por subagente (`<tipo>(<alcance>): <descripción> (<TICKET-ID>)`), salvaguarda de push absoluta y Pre-Push Guard Hook.
 > 5. **Aprendizaje Continuo (Protocolo ALF):** Sincronización bidireccional entre `.genaryth/learnings.json` y la memoria Obsidian (`Agent-<agente-activo>/mistakes.md`).
-> 6. **Tríada de Gobernanza Universal (ADR-010):** Mantener en la raíz los 3 symlinks POSIX apuntando a `GEMINI.md` (`CLAUDE.md`, `AGENTS.md`, `.cursorrules`).
+> 6. **Tríada de Gobernanza Universal (ADR-010):** Mantener en la raíz los 3 symlinks POSIX apuntando a `AGENTS.md` (`CLAUDE.md`, `GEMINI.md`, `.cursorrules`).
 > 7. **Execution Harness & Guardrails (ADR-011):** Respeto estricto a las matrices de sandboxing (`interceptor-rules.json`), escaneo de pre-escritura contra fugas de secretos (AWS, Stripe, JWT), boundaries hexagonales y cumplimiento del **Genaryth Performance SLA**.
 
 <!--
 🔗 INICIALIZACIÓN MANDATORIA DE SYMLINKS (ADR-010) - Ejecutar en la raíz del repo:
-ln -s GEMINI.md CLAUDE.md
-ln -s GEMINI.md AGENTS.md
-ln -s GEMINI.md .cursorrules
+ln -s AGENTS.md CLAUDE.md
+ln -s AGENTS.md GEMINI.md
+ln -s AGENTS.md .cursorrules
 -->
 
 ---
