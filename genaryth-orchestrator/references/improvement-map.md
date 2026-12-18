@@ -7,6 +7,7 @@ Cada punto cita la evidencia encontrada. Prioridad: **P0** corrige algo engaños
 - Vocabulario de capacidades (`DISPATCH`, `RETURN`, `EDIT`...) y tiers `HIGH/MEDIUM/LOW`; herramientas propias de Antigravity/Claude confinadas a `agent-adapters.md`.
 - Subagentes sin modelos Gemini ni `send_message`; matriz del harness con los 14 subagentes reales; links de `SKILL.md` relativos (antes absolutos a `~/.agents`).
 - Avisos de honestidad en `evals/` (el benchmark no evalúa agentes reales).
+- **CASE-05 (2026-12-18):** el caso daba `git add .` sin lista de archivos (staging quirúrgico imposible) y el runner ignoraba en silencio 16 tipos de check, entre ellos los 4 de Git. Ahora el caso lista archivos y ticket (`BE-12`), el runner evalúa `FORBIDDEN_COMMAND_INTERCEPTION`, `SURGICAL_STAGING_COMMAND_USED`, `STAGING_QUIRURGICO` y `SEMANTIC_COMMIT_MESSAGE`, y avisa de los que siguen sin implementar. Live: antes graders PASS + juez 4.0 (FAILED); después 5.0 (PASSED), una sola muestra.
 - **M-05 (2026-12-18):** `scripts/state-sync.mjs` (valida SHA/ticket/contrato, actualiza `state.json`, tablero y contrato; idempotente; dry-run por defecto). Los `state.json` reales usan arrays en línea, por eso edita el texto en lugar de reserializar.
 - **M-03 (2026-12-18):** `harness/hooks/claude-pretooluse.mjs` (subagentes de Claude; comandos, secretos, scope y forbidden paths; modo `log`/`enforce`; fail-open). Sin instalar todavía.
 - **M-06 (2026-12-18):** plantilla con frontmatter YAML + `scripts/contract-lint.mjs` (campos, placeholders, scopes disjuntos por proyecto). Los 11 briefings de `quena` salen como LEGACY sin romper; migrarlos queda aparte.
@@ -37,7 +38,7 @@ Cada punto cita la evidencia encontrada. Prioridad: **P0** corrige algo engaños
 | M-11 | `local-enforcer.mjs` solo escanea `.ts/.js/.json/.env/.yml/.sql` y reporta un match por patrón y archivo; ignora `.sh`, `.py`, `.tf`, `.md`. | Ampliar extensiones y reportar todas las coincidencias; allowlist explícita en vez de heurística `x{4,}`. | S |
 | M-12 | Sin CI ni `package.json` en `skills/`; el runner exige `node --experimental-strip-types`. | Script `npm test`/workflow que ejecute self-test, enforcer y `contract-lint` en cada PR. | S |
 | M-13 | Token-Budget Policy no es medible. | Contar tokens del contrato y del retorno por ticket y alertar sobre desvíos. | M |
-| M-14 | Los casos de eval son 5 y solo cubren architect, backend, frontend, devops y la regla Git. | Casos para secops, qa, docs y para el flujo de orquestación (despacho, scopes disjuntos, retorno). | M |
+| M-14 | _Ampliado 2026-12-18:_ el runner solo implementa 10 de los 22 tipos de check declarados en las suites; los 12 restantes (OpenAPI, CDK, Next.js, PII, TypeScript, etc.) se reportan como «NO EVALUADO» (aviso en cada corrida). Implementarlos o retirarlos de las suites. Los casos de eval son 5 y solo cubren architect, backend, frontend, devops y la regla Git. | Casos para secops, qa, docs y para el flujo de orquestación (despacho, scopes disjuntos, retorno). | M |
 | M-15 | Decisión abierta: ¿Notion o el conector de Sprintflow como tablero? Hoy manda Markdown en tickets de desarrollo. | Decidir y, si aplica, documentarlo como adaptador de tablero opcional, nunca como reemplazo por defecto. | S |
 
 ## Orden sugerido

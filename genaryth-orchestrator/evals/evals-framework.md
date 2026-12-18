@@ -1,7 +1,7 @@
 # Evaluation & Benchmarking Harness — Framework de Calidad & FinOps (GASF v2.0)
 
 > [!WARNING]
-> **Qué mide cada modo (M-01, 2026-12-18):** `runner.ts --self-test` solo prueba los graders con artefactos fijos (`GOLDEN_MOCKS`) y un control negativo; no invoca agentes ni juez. `runner.ts --live` ejecuta un agente real (`claude -p`), aplica los graders a su salida y usa un juez LLM real con la rúbrica del caso (§2.3). Solo `--live` dice algo del comportamiento de un agente. Detalle en `harness/harness-spec.md` §6.2.
+> **Qué mide cada modo (M-01, 2026-12-18):** `runner.ts --self-test` solo prueba los graders con artefactos fijos (`GOLDEN_MOCKS`) y un control negativo; no invoca agentes ni juez. `runner.ts --live` ejecuta un agente real (`claude -p`), aplica los graders a su salida y usa un juez LLM real con la rúbrica del caso (§2.3). Solo `--live` dice algo del comportamiento de un agente. Detalle en `harness/harness-spec.md` §6.2. Cada corrida lista los checks declarados en las suites que el runner **no evalúa** (`IMPLEMENTED_CHECKS` en `runner.ts`): un check sin implementar nunca cuenta como aprobado.
 
 ## 1. Visión & Objetivos
 El **Evaluation & Benchmarking Harness** de Genaryth Venture Studio es el marco de evaluación automatizado diseñado para certificar que ningún subagente toque código de producción o infraestructura sin antes haber demostrado **100% de cumplimiento en políticas de seguridad, rigor arquitectónico y eficiencia FinOps**.
