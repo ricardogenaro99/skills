@@ -59,7 +59,7 @@ El harness (`interceptor-rules.json`, `pre-write-guard.ts`) es hoy una **librer�
 | Capa | Aplica a | Estado |
 | :--- | :--- | :--- |
 | Git hooks (`.husky`, `templates/hooks/pre-push`) y `local-enforcer.mjs` (`harness:check:staged`) | Todos los agentes | Activo en repos que lo instalan |
-| Hook de pre-ejecución del agente (en Claude, `PreToolUse` sobre Bash/Edit) | Un agente concreto | **No implementado**; ver mejora M-03 en `references/improvement-map.md` |
+| Hook de pre-ejecución del agente (en Claude, `PreToolUse` sobre Bash/Edit/Write) | Claude, solo llamadas de **subagentes** en repos con `.genaryth/` | **Implementado** (`harness/hooks/claude-pretooluse.mjs`, M-03); **instalación en `~/.claude/settings.json` pendiente de aprobación**. Ver `harness/harness-spec.md` §6.3 |
 | Texto del Briefing Contract | Todos | Activo, pero depende de que el modelo lo respete |
 
 ## 8. Preparación para herdr (multiagente en paralelo)

@@ -173,6 +173,26 @@ Intercepta el contenido en memoria antes de persistir cualquier archivo a disco:
 ### 6.1.1 Contract Lint (`scripts/contract-lint.mjs`)
 Valida los Briefing Contracts de `.genaryth/briefings/`: frontmatter YAML completo (`ticket`, `project_id`, `role`, `tier`, `authorized_scope`, `quality_gate`, `base_sha`, `status`, `return_path`), valores válidos, sin `{{placeholders}}` y `authorized_scope` disjunto entre contratos `OPEN`/`CLAIMED` del mismo `project_id` (comparación por segmentos de prefijo estático; conservadora). Un solape con `depends_on` es aviso. Briefings sin frontmatter = `LEGACY` (aviso; error con `--strict`). El self-test del runner lo cubre.
 
+### 6.3 Hook PreToolUse de Claude (`harness/hooks/claude-pretooluse.mjs`, M-03)
+Aplica `interceptor-rules.json` en tiempo de ejecución a los **subagentes** de Claude. Solo actúa si la llamada trae `agent_id` y hay un `.genaryth/` subiendo desde `cwd`; el hilo principal (Orchestrator) y los repos sin `.genaryth/` quedan intactos.
+- **`Bash`:** bloquea comandos prohibidos (también dentro de cadenas `&&`, `;`, `|` y con prefijo de variables de entorno).
+- **`Edit`/`Write`/`MultiEdit`:** bloquea secretos en el contenido, rutas en `forbidden_write_paths` del rol y rutas fuera del `authorized_scope` del contrato activo.
+- **Contrato activo:** el de `worktree == cwd`; si no, el único `CLAIMED`; si no hay forma de decidir, se omite el chequeo de scope con una nota en el log (solo comandos y secretos).
+- **Modo:** `GENARYTH_HOOK_MODE=log` decide sin bloquear y registra todas las llamadas (verifica `agent_id`); `enforce` (por defecto) bloquea con exit 2 y motivo por stderr. Log JSONL en `~/.claude/logs/genaryth-pretooluse.log` (`GENARYTH_HOOK_LOG`).
+- **Fail-open:** una entrada ilegible o un error interno dejan pasar la herramienta (Claude Code tampoco bloquea ante fallos del hook salvo `onFailure: "block"`).
+- **Límites:** no analiza el shell (`bash -c "git push"` o scripts que lo invoquen lo evaden), no cubre herramientas MCP ni Antigravity, y no fuerza Hands-Off en el hilo principal. El self-test del runner lo prueba (decisiones y CLI).
+
+**Instalación (nivel usuario, fase A en modo registro).** Añadir junto al `SessionStart` existente en `~/.claude/settings.json`:
+```json
+"PreToolUse": [{
+  "matcher": "Bash|Edit|Write|MultiEdit",
+  "hooks": [{ "type": "command",
+    "command": "GENARYTH_HOOK_MODE=log node <ruta-a-la-skill>/genaryth-orchestrator/harness/hooks/claude-pretooluse.mjs",
+    "timeout": 10 }]
+}]
+```
+Fase B (enforcing): quitar `GENARYTH_HOOK_MODE=log` tras revisar el log con un subagente de prueba. Autochequeo: `node harness/hooks/claude-pretooluse.mjs --self-check`.
+
 ### 6.2 Multi-Agent Benchmark Runner (`runner.ts` & `harness-cli.sh`)
 CLI con **dos modos que miden cosas distintas**:
 

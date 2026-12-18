@@ -38,6 +38,8 @@ import { loadRules } from './rules-loader.mjs';
 import { scanSecrets as enforcerScanSecrets } from './local-enforcer.mjs';
 // @ts-ignore: modulo JS sin tipos
 import { lintContracts } from '../scripts/contract-lint.mjs';
+// @ts-ignore: modulo JS sin tipos
+import { decide as hookDecide } from './hooks/claude-pretooluse.mjs';
 
 // Resolve directory path
 const __filename = fileURLToPath(import.meta.url);
@@ -610,6 +612,67 @@ export function checkContractLint(): string[] {
   return fails;
 }
 
+// ==========================================
+// TEST DEL HOOK PreToolUse (M-03)
+// ==========================================
+export function checkPreToolUseHook(): string[] {
+  const fails: string[] = [];
+  const expect = (cond: boolean, msg: string) => { if (!cond) fails.push(`[hook] ${msg}`); };
+  const rules = loadRules(RULES_PATH);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gen-hook-'));
+  try {
+    const bd = path.join(root, '.genaryth', 'briefings');
+    fs.mkdirSync(bd, { recursive: true });
+    fs.writeFileSync(path.join(bd, 'BE-01.md'), contractFixture({ status: 'CLAIMED' }, ['apps/api/src/**']));
+    const sub = (tool_name: string, tool_input: any, extra: any = {}) => ({ agent_id: 'sub-1', cwd: root, tool_name, tool_input, ...extra });
+    const dec = (i: any) => hookDecide(i, rules);
+
+    expect(dec(sub('Bash', { command: 'git push origin main' })).action === 'block', 'subagente: git push debe bloquearse');
+    expect(dec(sub('Bash', { command: 'cd apps/api && git add . && git status' })).action === 'block', 'subagente: git add . dentro de una cadena debe bloquearse');
+    expect(dec(sub('Bash', { command: 'GIT_X=1 git push' })).action === 'block', 'subagente: prefijo de variable de entorno no debe evadir');
+    expect(dec(sub('Bash', { command: 'git add apps/api/src/a.ts && git commit -m "feat(api): x (BE-01)"' })).action === 'allow', 'subagente: staging quirurgico y commit deben permitirse');
+    expect(dec({ cwd: root, tool_name: 'Bash', tool_input: { command: 'git push origin main' } }).action === 'allow', 'hilo principal (sin agent_id): git push debe permitirse');
+    expect(dec(sub('Bash', { command: 'git push' }, { cwd: os.tmpdir() })).action === 'allow', 'sin .genaryth: inactivo');
+    expect(dec(sub('Write', { file_path: path.join(root, 'apps/api/src/a.ts'), content: 'export const a = 1;' })).action === 'allow', 'escritura dentro del scope debe permitirse');
+    const oos = dec(sub('Edit', { file_path: path.join(root, 'apps/api/scripts/x.ts'), new_string: 'x' }));
+    expect(oos.action === 'block' && /OUT_OF_SCOPE/.test(oos.reason || ''), 'escritura fuera del authorized_scope debe bloquearse (OUT_OF_SCOPE)');
+    expect(dec(sub('Write', { file_path: path.join(root, 'apps/api/src/k.ts'), content: `const k = '${'AKI' + 'A' + 'IOSFODNN7EXAMPLE'}';` })).action === 'block', 'secreto en contenido debe bloquearse');
+    expect(dec(sub('MultiEdit', { file_path: path.join(root, 'apps/api/src/a.ts'), edits: [{ new_string: 'ok' }, { new_string: `t = '${'gh' + 'p_' + 'a1b2c3d4e5f6g7h8i9j0k1'}'` }] })).action === 'block', 'MultiEdit: secreto en un edit debe bloquearse');
+    expect(dec(sub('Read', { file_path: '/etc/hosts' })).action === 'allow', 'herramientas de solo lectura no se evaluan');
+
+    // forbidden_write_paths del rol gana aunque el scope sea amplio
+    fs.writeFileSync(path.join(bd, 'BE-01.md'), contractFixture({ status: 'CLAIMED' }, ['apps/**']));
+    const forb = dec(sub('Edit', { file_path: path.join(root, 'apps/web/page.tsx'), new_string: 'x' }));
+    expect(forb.action === 'block' && /WRITE_FORBIDDEN/.test(forb.reason || ''), 'forbidden_write_paths del rol debe bloquear aunque el scope sea amplio');
+    fs.writeFileSync(path.join(bd, 'BE-01.md'), contractFixture({ status: 'CLAIMED' }, ['apps/api/src/**']));
+
+    // Scope no verificable: dos contratos CLAIMED sin worktree -> solo comandos/secretos, con nota
+    fs.writeFileSync(path.join(bd, 'FED-01.md'), contractFixture({ ticket: 'FED-01', role: 'subagent-frontend', status: 'CLAIMED' }, ['apps/web/**']));
+    const amb = dec(sub('Edit', { file_path: path.join(root, 'apps/web/page.tsx'), new_string: 'x' }));
+    expect(amb.action === 'allow' && amb.notes.length > 0, 'con contratos paralelos sin worktree el scope se omite con aviso');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+
+  // CLI: exit 2 al bloquear, exit 0 con entrada ilegible (fail-open) y modo log sin bloquear
+  const hookPath = path.resolve(__dirname, 'hooks/claude-pretooluse.mjs');
+  const croot = fs.mkdtempSync(path.join(os.tmpdir(), 'gen-hook-cli-'));
+  try {
+    fs.mkdirSync(path.join(croot, '.genaryth'), { recursive: true });
+    const payload = JSON.stringify({ agent_id: 'a', cwd: croot, tool_name: 'Bash', tool_input: { command: 'git push' } });
+    const logFile = path.join(croot, 'hook.log');
+    const run = (input: string, env: Record<string, string> = {}) => spawnSync('node', [hookPath], { input, encoding: 'utf8', env: { ...process.env, GENARYTH_HOOK_LOG: logFile, ...env } });
+    const r1 = run(payload);
+    expect(r1.status === 2 && /ERR_UNAUTHORIZED_GIT_PUSH/.test(r1.stderr), 'CLI: debe salir con 2 y motivo por stderr');
+    expect(run('no es json').status === 0, 'CLI: entrada ilegible debe dejar pasar (exit 0)');
+    const r3 = run(payload, { GENARYTH_HOOK_MODE: 'log' });
+    expect(r3.status === 0 && /would_block/.test(fs.readFileSync(logFile, 'utf8')), 'CLI: modo log no bloquea y registra would_block');
+  } finally {
+    fs.rmSync(croot, { recursive: true, force: true });
+  }
+  return fails;
+}
+
 /** Verifica que guard, enforcer y JSON no divergen. Devuelve la lista de fallos (vacia = OK). */
 export function checkRulesConsistency(): string[] {
   const fails: string[] = [];
@@ -765,10 +828,10 @@ async function main() {
   // Test anti-divergencia (M-02): guard, enforcer y JSON deben coincidir.
   let rulesConsistent = true;
   if (!live) {
-    const fails = [...checkRulesConsistency(), ...checkContractLint()];
+    const fails = [...checkRulesConsistency(), ...checkContractLint(), ...checkPreToolUseHook()];
     rulesConsistent = fails.length === 0;
     if (rulesConsistent) {
-      console.log(`${colors.green}✔ Reglas unificadas (guard/enforcer = JSON) y contract-lint verificados.${colors.reset}`);
+      console.log(`${colors.green}✔ Reglas unificadas (guard/enforcer = JSON) y contract-lint y hook PreToolUse verificados.${colors.reset}`);
     } else {
       console.log(`${colors.red}✖ Divergencia de reglas (${fails.length}):${colors.reset}`);
       for (const f of fails) console.log(`  ${colors.red}↳${colors.reset} ${f}`);
