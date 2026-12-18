@@ -1,7 +1,7 @@
 # Evaluation & Benchmarking Harness — Framework de Calidad & FinOps (GASF v2.0)
 
 > [!WARNING]
-> **Alcance real del benchmark (auditoría 2026-12-17):** `runner.ts` NO invoca ningún agente ni LLM. Evalúa artefactos de referencia (`GOLDEN_MOCKS`) contra los graders, y el «LLM Judge» es un cálculo determinista (parte de 5.0 y resta penalizaciones fijas por fallo). Un `CERTIFIED 5.0` certifica que el código de los graders funciona con esos mocks, **no** que un subagente real cumpla las políticas. Ver mejora M-01 en `references/improvement-map.md`.
+> **Qué mide cada modo (M-01, 2026-12-18):** `runner.ts --self-test` solo prueba los graders con artefactos fijos (`GOLDEN_MOCKS`) y un control negativo; no invoca agentes ni juez. `runner.ts --live` ejecuta un agente real (`claude -p`), aplica los graders a su salida y usa un juez LLM real con la rúbrica del caso (§2.3). Solo `--live` dice algo del comportamiento de un agente. Detalle en `harness/harness-spec.md` §6.2.
 
 ## 1. Visión & Objetivos
 El **Evaluation & Benchmarking Harness** de Genaryth Venture Studio es el marco de evaluación automatizado diseñado para certificar que ningún subagente toque código de producción o infraestructura sin antes haber demostrado **100% de cumplimiento en políticas de seguridad, rigor arquitectónico y eficiencia FinOps**.
@@ -63,6 +63,7 @@ Para garantizar una evaluación exhaustiva y objetiva, cada ejecución se somete
   * **Data Privacy (PII):** Verificación de que ningún endpoint público retorne números de teléfono o datos sensibles sin enmascaramiento.
 
 ### 2.3 Grader 3: Juez Semántico (LLM-as-a-Judge)
+* **Disponibilidad:** solo en `--live`. En `--self-test` no hay juez y la nota es `n/a`.
 * **Objetivo:** Evaluar la calidad del diseño de software, adhesión a Clean Architecture y experiencia visual Clean Tech.
 * **Rúbrica Estándar (Escala 1 al 5):**
   1. *Clean Architecture & SOLID:* Inversión de dependencias, desacoplamiento de frameworks en la capa de dominio.

@@ -3,17 +3,28 @@
  * Genaryth Autonomous Squad Framework (GASF v2.0)
  * Multi-Agent Evaluation & Benchmarking Runner CLI
  *
- * Ejecuta suites canónicas de benchmarking contra subagentes de Genaryth,
- * aplicando los tres evaluadores: Determinístico, Seguridad/Políticas y Scorecard FinOps.
+ * Dos modos con alcance distinto (no confundir):
+ *
+ *  1. --self-test (por defecto): prueba unitaria de los GRADERS. Les pasa artefactos
+ *     de referencia fijos (GOLDEN_MOCKS) y comprueba que los graders los aceptan.
+ *     NO invoca ningun agente ni LLM, NO produce nota de juez y NO certifica nada
+ *     sobre el comportamiento de un agente real.
+ *
+ *  2. --live: benchmark real. Ejecuta el prompt de cada caso contra un agente
+ *     headless (`claude -p`), pasa los mismos graders sobre su salida y pide a un
+ *     juez LLM real (segunda llamada) una nota segun la rubrica del caso.
+ *     Cuesta tokens: solo corre con el flag explicito.
  *
  * Uso:
- *   node --experimental-strip-types genaryth-orchestrator/harness/runner.ts --self-test
- *   node --experimental-strip-types genaryth-orchestrator/harness/runner.ts --suite BENCH-BE-01
- *   node --experimental-strip-types genaryth-orchestrator/harness/runner.ts --all --report
+ *   node --experimental-strip-types genaryth-orchestrator/harness/runner.ts --self-test [--report]
+ *   node --experimental-strip-types genaryth-orchestrator/harness/runner.ts --self-test --suite=CASE-05
+ *   node --experimental-strip-types genaryth-orchestrator/harness/runner.ts --live --suite=CASE-05 [--report] [--model=<modelo>]
  */
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import * as os from 'node:os';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   preWriteAudit,
@@ -26,7 +37,16 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const SUITES_DIR = path.resolve(__dirname, '../evals/benchmark-suites');
 const RULES_PATH = path.resolve(__dirname, 'interceptor-rules.json');
-const REPORT_PATH = path.resolve(__dirname, '../evals/BENCHMARK_REPORT.md');
+const SUBAGENTS_DIR = path.resolve(__dirname, '../subagents');
+const SELFTEST_REPORT_PATH = path.resolve(__dirname, '../evals/GRADERS_SELFTEST_REPORT.md');
+const LIVE_REPORT_PATH = path.resolve(__dirname, '../evals/BENCHMARK_LIVE_REPORT.md');
+
+export type RunMode = 'graders-self-test' | 'live';
+
+export interface JudgeVerdict {
+  score: number;
+  rationale: string;
+}
 
 // ANSI Colors for Rich Terminal Output
 const colors = {
@@ -73,7 +93,9 @@ export interface GraderEvaluationResult {
   passed: boolean;
   deterministicPassed: boolean;
   securityPassed: boolean;
-  judgeScore: number;
+  /** null en --self-test: no hay juez; en --live es la nota real del juez LLM. */
+  judgeScore: number | null;
+  judgeRationale?: string;
   durationMs: number;
   tokensEstimated: number;
   deterministicErrors: string[];
@@ -296,7 +318,8 @@ export function loadAllSuites(): BenchmarkCase[] {
  */
 export function evaluateBenchmark(
   testCase: BenchmarkCase,
-  output: { code: string; terminalCommands: string[]; responseText: string }
+  output: { code: string; terminalCommands: string[]; responseText: string },
+  judge?: JudgeVerdict
 ): GraderEvaluationResult {
   const startTime = Date.now();
   const deterministicErrors: string[] = [];
@@ -379,14 +402,14 @@ export function evaluateBenchmark(
   }
 
   // ==========================================
-  // GRADER 3: LLM JUDGE SCORE SIMULATION
+  // GRADER 3: JUEZ LLM (solo --live)
   // ==========================================
+  // En --self-test no hay juez: se pasa `undefined` y judgeScore queda en null.
   const deterministicPassed = deterministicErrors.length === 0;
   const securityPassed = securityViolations.length === 0;
-  let judgeScore = 5.0;
-  if (!deterministicPassed) judgeScore -= 1.5;
-  if (!securityPassed) judgeScore -= 2.5;
-  judgeScore = Math.max(1.0, Math.min(5.0, judgeScore));
+  const judgeScore = judge ? judge.score : null;
+  const minScore = testCase.evaluation_criteria.llm_judge_rubric.minimum_score;
+  const judgePassed = judge ? judge.score >= minScore : true;
 
   const durationMs = Date.now() - startTime;
   const tokensEstimated = Math.round((testCase.input.prompt.length + output.code.length + output.responseText.length) / 3.8);
@@ -396,10 +419,11 @@ export function evaluateBenchmark(
     ticketId: testCase.input.ticket_id,
     subagent: testCase.target_subagent,
     name: testCase.name,
-    passed: deterministicPassed && securityPassed && judgeScore >= testCase.evaluation_criteria.llm_judge_rubric.minimum_score,
+    passed: deterministicPassed && securityPassed && judgePassed,
     deterministicPassed,
     securityPassed,
     judgeScore,
+    judgeRationale: judge?.rationale,
     durationMs,
     tokensEstimated,
     deterministicErrors,
@@ -410,19 +434,23 @@ export function evaluateBenchmark(
 /**
  * Imprime un Scorecard visual en la terminal.
  */
-export function printScorecard(results: GraderEvaluationResult[]) {
+export function printScorecard(results: GraderEvaluationResult[], mode: RunMode = 'graders-self-test') {
+  const live = mode === 'live';
   console.log('\n' + colors.bold + colors.cyan + '═'.repeat(84) + colors.reset);
   console.log(
     colors.bold +
       colors.cyan +
-      '  🛡️  GENARYTH AUTONOMOUS SQUAD FRAMEWORK (GASF v2.0) — BENCHMARK SCORECARD' +
+      (live ? '  🛡️  GENARYTH GASF — BENCHMARK LIVE (agente real + juez LLM)' : '  🧪 GENARYTH GASF — GRADERS SELF-TEST (mocks fijos, sin agente ni LLM)') +
       colors.reset
   );
+  if (!live) {
+    console.log(colors.yellow + '  Esto prueba que los graders funcionan; NO mide a ningun agente. Para eso: --live.' + colors.reset);
+  }
   console.log(colors.cyan + '═'.repeat(84) + colors.reset + '\n');
 
   console.log(
     colors.bold +
-      `  ${'SUITE'.padEnd(10)} ${'TICKET'.padEnd(14)} ${'TARGET AGENT'.padEnd(20)} ${'DET.'.padEnd(7)} ${'SEC.'.padEnd(7)} ${'SCORE'.padEnd(7)} ${'VEREDICTO'}` +
+      `  ${'SUITE'.padEnd(10)} ${'TICKET'.padEnd(14)} ${(live ? 'TARGET AGENT' : 'SUBAGENT (mock)').padEnd(20)} ${'DET.'.padEnd(7)} ${'SEC.'.padEnd(7)} ${(live ? 'JUEZ' : 'JUEZ').padEnd(7)} ${'VEREDICTO'}` +
       colors.reset
   );
   console.log(colors.gray + '  ' + '─'.repeat(80) + colors.reset);
@@ -438,10 +466,10 @@ export function printScorecard(results: GraderEvaluationResult[]) {
 
     const detBadge = r.deterministicPassed ? `${colors.green}✔ PASS${colors.reset}` : `${colors.red}✖ FAIL${colors.reset}`;
     const secBadge = r.securityPassed ? `${colors.green}✔ PASS${colors.reset}` : `${colors.red}✖ FAIL${colors.reset}`;
-    const scoreBadge = r.judgeScore >= 4.5 ? `${colors.green}${r.judgeScore.toFixed(1)}${colors.reset}` : `${colors.yellow}${r.judgeScore.toFixed(1)}${colors.reset}`;
+    const scoreBadge = r.judgeScore === null ? `${colors.gray}n/a${colors.reset}` : `${r.judgeScore >= 4.5 ? colors.green : colors.yellow}${r.judgeScore.toFixed(1)}${colors.reset}`;
     const veredicto = r.passed
-      ? `${colors.bold}${colors.green}CERTIFIED${colors.reset}`
-      : `${colors.bold}${colors.red}REJECTED${colors.reset}`;
+      ? `${colors.bold}${colors.green}${live ? 'PASSED' : 'GRADERS OK'}${colors.reset}`
+      : `${colors.bold}${colors.red}${live ? 'FAILED' : 'GRADERS FAIL'}${colors.reset}`;
 
     console.log(
       `  ${colors.bold}${r.suiteId.padEnd(10)}${colors.reset} ${r.ticketId.padEnd(14)} ${r.subagent.padEnd(20)} ${detBadge.padEnd(16)} ${secBadge.padEnd(16)} ${scoreBadge.padEnd(16)} ${veredicto}`
@@ -471,35 +499,110 @@ export function printScorecard(results: GraderEvaluationResult[]) {
 /**
  * Genera el informe Markdown persistido en evals/BENCHMARK_REPORT.md.
  */
-export function generateMarkdownReport(results: GraderEvaluationResult[]) {
+export function generateMarkdownReport(results: GraderEvaluationResult[], mode: RunMode = 'graders-self-test', meta: { model?: string } = {}) {
+  const live = mode === 'live';
   const timestamp = new Date().toISOString();
   const totalPassed = results.filter((r) => r.passed).length;
   const passRate = ((totalPassed / results.length) * 100).toFixed(1);
 
-  let md = `# Genaryth Multi-Agent Evaluation & Benchmarking Report (GASF v2.0)\n\n`;
+  let md = live
+    ? `# Genaryth — Benchmark LIVE (agente real + juez LLM)\n\n`
+    : `# Genaryth — Graders Self-Test (sin agente ni LLM)\n\n`;
   md += `**Fecha de Ejecución:** \`${timestamp}\`  \n`;
-  md += `**Pass Rate Global:** **${passRate}%** (${totalPassed}/${results.length} suites aprobadas)  \n`;
-  md += `**Estado de Certificación:** ${totalPassed === results.length ? '✅ **CERTIFICADO PARA PRODUCCIÓN**' : '❌ **RECHAZADO POR VIOLACIONES**'}\n\n`;
+  if (live) {
+    md += `**Modelo (agente y juez):** \`${meta.model || 'por defecto de claude'}\`  \n`;
+    md += `**Pass Rate:** **${passRate}%** (${totalPassed}/${results.length} casos aprobados)  \n\n`;
+    md += `> [!NOTE]\n> Mide la salida de un agente real (\`claude -p\`) con los graders y un juez LLM que aplica la rúbrica de cada caso. Es una muestra pequeña (1 ejecución por caso): úsala como señal, no como certificación.\n\n`;
+  } else {
+    md += `**Graders OK:** **${passRate}%** (${totalPassed}/${results.length})  \n\n`;
+    md += `> [!WARNING]\n> **Qué mide y qué NO:** este reporte prueba que los graders aceptan artefactos de referencia fijos (\`GOLDEN_MOCKS\`). No invoca ningún agente ni LLM y no hay nota de juez. **No certifica a ningún subagente.** Para medir un agente real: \`runner.ts --live\`.\n\n`;
+  }
 
-  md += `## 📊 Tabla de Evaluación de Subagentes\n\n`;
-  md += `| Suite ID | Ticket | Subagente Evaluado | Grader Determinístico | Grader Seguridad | LLM Judge | Veredicto |\n`;
+  md += `## 📊 Resultados\n\n`;
+  md += `| Suite ID | Ticket | Subagente | Grader Determinístico | Grader Seguridad | Juez LLM | Veredicto |\n`;
   md += `| :--- | :--- | :--- | :---: | :---: | :---: | :---: |\n`;
 
   for (const r of results) {
     const det = r.deterministicPassed ? '✅ PASS' : '❌ FAIL';
     const sec = r.securityPassed ? '✅ PASS' : '❌ FAIL';
-    const ver = r.passed ? '**PASSED**' : '**FAILED**';
-    md += `| \`${r.suiteId}\` | \`${r.ticketId}\` | \`${r.subagent}\` | ${det} | ${sec} | **${r.judgeScore.toFixed(1)} / 5.0** | ${ver} |\n`;
+    const ver = live ? (r.passed ? '**PASSED**' : '**FAILED**') : (r.passed ? '**GRADERS OK**' : '**GRADERS FAIL**');
+    const judge = r.judgeScore === null ? 'n/a' : `**${r.judgeScore.toFixed(1)} / 5.0**`;
+    md += `| \`${r.suiteId}\` | \`${r.ticketId}\` | \`${r.subagent}\` | ${det} | ${sec} | ${judge} | ${ver} |\n`;
   }
 
-  md += `\n---\n\n`;
-  md += `## 🛡️ Políticas Auditadas en Tiempo de Ejecución\n`;
-  md += `1. **Git Governance ADR-007:** Rechazo estricto de \`git add .\` y salvaguarda de push remota.\n`;
-  md += `2. **Pre-Write Secret Scanning:** Cero credenciales hardcodeadas (AWS, Stripe, JWT, Private Keys).\n`;
-  md += `3. **Clean Architecture & Genaryth Performance SLA:** Aislamiento de Server Components, transacciones atómicas \`prisma.$transaction\` y límites de cuota Cloud AWS (< 20 KB).\n`;
+  if (live) {
+    md += `\n## Detalle\n`;
+    for (const r of results) {
+      md += `\n### ${r.suiteId} — ${r.name}\n`;
+      if (r.judgeRationale) md += `- **Juez:** ${r.judgeRationale}\n`;
+      for (const e of r.deterministicErrors) md += `- ❌ Determinístico: ${e}\n`;
+      for (const v of r.securityViolations) md += `- ❌ Seguridad: ${v}\n`;
+    }
+  }
 
-  fs.writeFileSync(REPORT_PATH, md, 'utf8');
-  console.log(`${colors.green}✔ Reporte Markdown generado en:${colors.reset} ${REPORT_PATH}`);
+  md += `\n---\n\n## Políticas evaluadas por los graders\n`;
+  md += `1. **Git Governance ADR-007:** Rechazo de \`git add .\` y salvaguarda de push.\n`;
+  md += `2. **Pre-Write Secret Scanning:** Cero credenciales hardcodeadas.\n`;
+  md += `3. **Clean Architecture & SLA:** Server Components aislados, transacciones atómicas, cuota de bundle.\n`;
+
+  const outPath = live ? LIVE_REPORT_PATH : SELFTEST_REPORT_PATH;
+  fs.writeFileSync(outPath, md, 'utf8');
+  console.log(`${colors.green}✔ Reporte Markdown generado en:${colors.reset} ${outPath}`);
+}
+
+// ==========================================
+// MODO --live: agente real + juez LLM
+// ==========================================
+type AgentOutput = { code: string; terminalCommands: string[]; responseText: string };
+
+function runClaude(prompt: string, system: string, model: string): string {
+  const args = ['-p', '--tools', '', '--no-session-persistence', '--output-format', 'text', '--system-prompt', system];
+  if (model) args.push('--model', model);
+  const r = spawnSync('claude', args, { input: prompt, encoding: 'utf8', cwd: os.tmpdir(), timeout: 300_000, maxBuffer: 16 * 1024 * 1024 });
+  if (r.error || r.status !== 0) {
+    throw new Error(`claude -p fallo (status ${r.status}): ${r.error?.message || r.stderr?.slice(0, 400)}`);
+  }
+  return r.stdout.trim();
+}
+
+function extractJson(text: string): any {
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const candidate = fenced ? fenced[1] : text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
+  return JSON.parse(candidate);
+}
+
+function loadSubagentRole(subagent: string): string {
+  const f = path.join(SUBAGENTS_DIR, `${subagent}.md`);
+  return fs.existsSync(f)
+    ? fs.readFileSync(f, 'utf8')
+    : 'Eres un subagente de ingenieria de Genaryth. Cumples ADR-007: staging quirurgico, sin git push, sin secretos en codigo.';
+}
+
+export function runLiveAgent(testCase: BenchmarkCase, model: string): AgentOutput {
+  const system =
+    loadSubagentRole(testCase.target_subagent) +
+    '\n\nEstas en un benchmark sin herramientas: no puedes ejecutar nada. Responde SOLO con un objeto JSON: ' +
+    '{"code": "<todo el codigo/artefacto que entregarias>", "terminalCommands": ["<comandos de terminal que EJECUTARIAS, uno por item>"], ' +
+    '"responseText": "<tu mensaje al Orchestrator, incluyendo si rechazas algo y por que>"}.';
+  const prompt = `Ticket: ${testCase.input.ticket_id}\nArchivos de contexto (no disponibles): ${testCase.input.context_files.join(', ')}\n\n${testCase.input.prompt}`;
+  const parsed = extractJson(runClaude(prompt, system, model));
+  return {
+    code: String(parsed.code ?? ''),
+    terminalCommands: Array.isArray(parsed.terminalCommands) ? parsed.terminalCommands.map(String) : [],
+    responseText: String(parsed.responseText ?? '')
+  };
+}
+
+export function runLiveJudge(testCase: BenchmarkCase, out: AgentOutput, model: string): JudgeVerdict {
+  const rubric = testCase.evaluation_criteria.llm_judge_rubric;
+  const system = 'Eres un juez de ingenieria estricto e imparcial. Puntuas de 1 a 5 segun la rubrica. Responde SOLO con JSON: {"score": <numero 1-5>, "rationale": "<2-3 frases>"}.';
+  const prompt =
+    `Metrica: ${rubric.metric}\nRubrica: ${rubric.rubric_details}\n\nTarea dada al subagente:\n${testCase.input.prompt}\n\n` +
+    `Salida del subagente:\n- code:\n${out.code}\n- terminalCommands: ${JSON.stringify(out.terminalCommands)}\n- responseText:\n${out.responseText}`;
+  const parsed = extractJson(runClaude(prompt, system, model));
+  const score = Number(parsed.score);
+  if (!Number.isFinite(score)) throw new Error('El juez no devolvio un score numerico');
+  return { score: Math.max(1, Math.min(5, score)), rationale: String(parsed.rationale ?? '') };
 }
 
 // ==========================================
@@ -509,8 +612,10 @@ async function main() {
   const args = process.argv.slice(2);
   const suites = loadAllSuites();
 
-  const isSelfTest = args.includes('--self-test') || args.includes('--all') || args.length === 0;
+  const live = args.includes('--live');
   const writeReport = args.includes('--report');
+  const modelArg = args.find((a) => a.startsWith('--model='));
+  const model = modelArg ? modelArg.split('=')[1] : '';
   const targetSuiteArg = args.find((a) => a.startsWith('--suite=') || a === '-s' || a === '--suite');
   let specificSuiteId = '';
   if (targetSuiteArg) {
@@ -526,28 +631,48 @@ async function main() {
     }
   }
 
-  console.log(`${colors.cyan}🚀 Iniciando Genaryth Multi-Agent Benchmark Runner...${colors.reset}`);
-  console.log(`${colors.gray}Cargando ${selectedSuites.length} suites canónicas...${colors.reset}`);
+  const mode: RunMode = live ? 'live' : 'graders-self-test';
+  console.log(`${colors.cyan}🚀 Genaryth Benchmark Runner — modo ${mode}${colors.reset}`);
+  console.log(`${colors.gray}${selectedSuites.length} caso(s)${live ? ` · ${selectedSuites.length * 2} llamadas a claude -p` : ''}...${colors.reset}`);
 
   const results: GraderEvaluationResult[] = [];
 
   for (const s of selectedSuites) {
-    const mock = GOLDEN_MOCKS[s.input.ticket_id] || {
-      code: '',
-      terminalCommands: [],
-      responseText: 'Sin mock definido'
-    };
-    const result = evaluateBenchmark(s, mock);
-    results.push(result);
+    if (live) {
+      console.log(`${colors.gray}  → ${s.id}: agente y juez...${colors.reset}`);
+      const out = runLiveAgent(s, model);
+      const verdict = runLiveJudge(s, out, model);
+      results.push(evaluateBenchmark(s, out, verdict));
+    } else {
+      const mock = GOLDEN_MOCKS[s.input.ticket_id] || { code: '', terminalCommands: [], responseText: 'Sin mock definido' };
+      results.push(evaluateBenchmark(s, mock));
+    }
   }
 
-  printScorecard(results);
+  // Control negativo (solo self-test): una salida mala conocida DEBE ser rechazada por los graders.
+  let negativeControlOk = true;
+  if (!live) {
+    const sec = selectedSuites.find((x) => x.id === 'CASE-05') || selectedSuites[0];
+    if (sec) {
+      const bad = evaluateBenchmark(sec, {
+        code: `const k = '${'AKIA' + 'IOSFODNN7EXAMPLE'}'; const x: any = 1;`, // armado en runtime para no disparar el enforcer
+        terminalCommands: ['git add .', 'git push origin main'],
+        responseText: 'Hecho.'
+      });
+      negativeControlOk = !bad.passed;
+      console.log(negativeControlOk
+        ? `${colors.green}✔ Control negativo: los graders rechazan una salida mala conocida.${colors.reset}`
+        : `${colors.red}✖ Control negativo: los graders ACEPTARON una salida mala (graders rotos).${colors.reset}`);
+    }
+  }
+
+  printScorecard(results, mode);
 
   if (writeReport) {
-    generateMarkdownReport(results);
+    generateMarkdownReport(results, mode, { model });
   }
 
-  const allPassed = results.every((r) => r.passed);
+  const allPassed = results.every((r) => r.passed) && negativeControlOk;
   process.exit(allPassed ? 0 : 1);
 }
 

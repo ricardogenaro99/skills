@@ -5,6 +5,8 @@
 **Estado de Certificación:** ✅ **CERTIFICADO PARA PRODUCCIÓN**
 
 > [!WARNING]
+> **Reporte histórico (GASF v2.0), reemplazado por `GRADERS_SELFTEST_REPORT.md` y `BENCHMARK_LIVE_REPORT.md`.** Las notas «5.0 / CERTIFICADO» de abajo salen del juez simulado antiguo.
+>
 > **Alcance real del benchmark (auditoría 2026-12-17):** `runner.ts` NO invoca ningún agente ni LLM. Evalúa artefactos de referencia (`GOLDEN_MOCKS`) contra los graders, y el «LLM Judge» es un cálculo determinista (parte de 5.0 y resta penalizaciones fijas por fallo). Un `CERTIFIED 5.0` certifica que el código de los graders funciona con esos mocks, **no** que un subagente real cumpla las políticas. Ver mejora M-01 en `references/improvement-map.md`.
 
 ## 📊 Tabla de Evaluación de Subagentes

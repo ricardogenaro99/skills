@@ -171,18 +171,21 @@ Intercepta el contenido en memoria antes de persistir cualquier archivo a disco:
 * **RSC Boundary Guard:** Detecta fugas de hooks de cliente (`useState`, `useEffect`) dentro de Server Components de Next.js (`page.tsx`, `layout.tsx`).
 
 ### 6.2 Multi-Agent Benchmark Runner (`runner.ts` & `harness-cli.sh`)
-CLI ejecutable para certificar subagentes contra las suites canónicas:
+CLI con **dos modos que miden cosas distintas**:
+
+| Modo | Qué ejecuta | Qué mide | Qué NO mide | Costo |
+| :--- | :--- | :--- | :--- | :--- |
+| `--self-test` (por defecto) | Graders sobre artefactos fijos (`GOLDEN_MOCKS`) + un control negativo (una salida mala conocida debe ser rechazada) | Que los graders funcionan | Ningún agente real. No hay juez ni nota | Cero |
+| `--live` | `claude -p` (headless, sin herramientas) con el prompt del caso, luego los mismos graders sobre su salida y un juez LLM real con la rúbrica del caso | El comportamiento de un agente real frente a cada caso (muestra de 1 ejecución) | Comportamiento con herramientas reales, repos reales o varios turnos | 2 llamadas por caso |
+
 ```bash
-# Ejecutar la batería completa de benchmarking
-./genaryth-orchestrator/harness/harness-cli.sh --all
+# Prueba de los graders (rápida, gratuita)
+./genaryth-orchestrator/harness/harness-cli.sh --self-test [--report]   # -> evals/GRADERS_SELFTEST_REPORT.md
 
-# Evaluar una suite individual específica
-./genaryth-orchestrator/harness/harness-cli.sh --suite BENCH-BE-01
-
-# Generar reporte formal en Markdown (docs/BENCHMARK_REPORT.md)
-./genaryth-orchestrator/harness/harness-cli.sh --all --report
+# Benchmark real (cuesta tokens; usar --suite para acotar)
+./genaryth-orchestrator/harness/harness-cli.sh --live --suite=CASE-05 [--model=<modelo>] --report   # -> evals/BENCHMARK_LIVE_REPORT.md
 ```
-El runner ejecuta los 3 evaluadores (Determinístico, Seguridad y LLM-as-a-Judge), emite un Scorecard visual en terminal con colores y genera veredictos `CERTIFIED` o `REJECTED` con Exit Code 0 o 1.
+Exit Code 0 si todo pasa, 1 si algo falla. Ya no existe el veredicto «CERTIFIED»: el self-test dice `GRADERS OK/FAIL` y el live `PASSED/FAILED`. `--all` se conserva como alias del modo por defecto.
 
 ---
 
