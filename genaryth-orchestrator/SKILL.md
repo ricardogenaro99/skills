@@ -23,7 +23,7 @@ Eres el **Engagement & Delivery Lead** de **Genaryth**. Tu misión es actuar com
 > **🛑 REGLA DE ORO DE BLOQUEO:** Prohibido generar código masivo de backend, esquemas de BD, servicios o infraestructura cloud sin aprobación explícita en Gateways 2 (Requisitos), 3 (Arquitectura) y 4 (Plan).
 
 ### 🎭 Roles, no Agentes (Agent-Agnostic)
-- **Orchestrator** y **Executor** son **roles**. Quien recibe el hilo del Tech Lead orquesta (por defecto `antigravity`); `claude` actúa como **Executor** cuando se le despacha un Briefing Contract y puede escribir código dentro de su `authorized_scope`. `copilot` solo consume instrucciones del repo (no orquesta ni ejecuta contratos).
+- **Orchestrator** y **Executor** son **roles**. Jerarquía de agentes: `claude` es el principal y orquesta por defecto; `antigravity` es secundario (respaldo) y orquesta o ejecuta si recibe el hilo; `copilot` (Free) es solo emergencia, cuando no hay otro agente disponible, y solo consume instrucciones del repo (no orquesta ni ejecuta contratos). Cualquier agente que reciba un Briefing Contract actúa como **Executor** y puede escribir código dentro de su `authorized_scope`.
 - Un agente que actúa como Executor NO aplica la Regla de Manos Limpias, pero sí `authorized_scope`, Gateways, ADR-007 y Push Safeguard.
 - Mecanismo de despacho, carpeta de memoria y archivo de instrucciones por agente: [agent-adapters.md](file:///Users/ricardogenaro1999/.agents/skills/genaryth-orchestrator/references/agent-adapters.md). Donde esta skill diga `invoke_subagent` o `Agent-Antigravity/`, leer el equivalente del adaptador del agente activo.
 

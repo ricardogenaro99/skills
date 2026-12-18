@@ -4,9 +4,9 @@ La skill define **roles** (Orchestrator / Executor). Esta tabla traduce cada rol
 
 | Agente | Rol habitual | Despacho / ejecución | Memoria Obsidian | Instrucciones que lee |
 | :--- | :--- | :--- | :--- | :--- |
-| `antigravity` | Orchestrator | `invoke_subagent` con `Model: "inherit"` y Briefing Contract | `Agent-Antigravity/` | `GEMINI.md` |
-| `claude` | Executor (u Orchestrator si recibe el hilo) | Como Executor: lee el contrato y escribe dentro de `authorized_scope`. Como Orchestrator: herramienta `Agent` (ver «Claude como Orchestrator») o panel herdr | `Agent-Claude/` | `CLAUDE.md` (symlink a `GEMINI.md`) + `~/.claude/rules/claude-agent.md` |
-| `copilot` (Free) | Ninguno (solo asistencia en editor) | No despacha ni recibe contratos | Ninguna | `.github/copilot-instructions.md` → `GEMINI.md` |
+| `antigravity` | Secundario (Orchestrator o Executor si recibe el hilo) | `invoke_subagent` con `Model: "inherit"` y Briefing Contract | `Agent-Antigravity/` | `GEMINI.md` |
+| `claude` | Principal: Orchestrator por defecto (Executor si se le despacha un contrato) | Como Orchestrator: herramienta `Agent` (ver «Claude como Orchestrator») o panel herdr. Como Executor: lee el contrato y escribe dentro de `authorized_scope` | `Agent-Claude/` | `CLAUDE.md` (symlink a `GEMINI.md`) + `~/.claude/rules/claude-agent.md` |
+| `copilot` (Free) | Solo emergencia, cuando no hay otro agente disponible (asistencia en editor; no orquesta) | No despacha ni recibe contratos | Ninguna | `.github/copilot-instructions.md` → `GEMINI.md` |
 | `shelbot` / `rimacbot` | Fuera de la orquestación de código | — | `Agent-Shelbot/` / `Agent-Rimacbot/` | — |
 
 ## Reglas comunes
