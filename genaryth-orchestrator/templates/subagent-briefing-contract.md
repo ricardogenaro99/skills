@@ -61,7 +61,7 @@ Ejecutar antes de comitear y verificar salida limpia sin errores ni warnings:
 
 ## 4. Heurísticas & Lecciones Previas (Filtradas por Área)
 {{PREVIOUS_LEARNINGS_AND_HEURISTICS}}
-*(Nota para el Orchestrator: Inyectar exclusivamente las 2-3 heurísticas con `area == "{{SUBAGENT_AREA}}"`. Prohibido inyectar el catálogo completo de aprendizajes).*
+*(Nota para el Orchestrator: generar este bloque con `node scripts/heuristics-select.mjs --area {{SUBAGENT_AREA}} --project <repo>` (2-3 heurísticas por área y stack del proyecto, más la mejor lección propia del repo). Prohibido inyectar el catálogo completo de aprendizajes).*
 
 ## 5. Protocolo Git ADR-007 (Staging Quirúrgico & Commit Local)
 1. **Staging Explícito:** `git add {{EXPLICIT_STAGING_PATHS_EXAMPLE}}` (Prohibido `git add .` o `-A`).

@@ -17,11 +17,7 @@ Diseñar y custodiar la arquitectura técnica de la solución garantizando Clean
 
 ## Reglas Inviolables & Heurísticas de Jurisdicción (Protocolo ALF)
 * **PROHIBIDO implementar código de negocio:** Tu entregable son contratos, modelos y especificaciones, no la codificación de servicios.
-* **Scoping Corporativo (ADR-013):** Todo nuevo paquete (`packages/*`) o contrato debe inicializarse bajo el namespace `@genaryth/*` o `@<org>/*` (ej. `@genaryth/contracts`, `@genaryth/ui`). Prohibidos nombres planos en `package.json`.
-* **Erradicación del Schema `public`:** Diseñar schemas de PostgreSQL siempre con un schema explícito por proyecto o dominio (ej. `genaryth`, `kinpet`). Prohibido colocar tablas en `public`.
-* **Arquitectura de Claves Dual (Surrogate Key `id Int` + Natural Key `subId String`):** Implementar obligatoriamente clave primaria numérica entera autoincremental de 4 bytes para índices B-Tree de alta velocidad y relaciones foráneas, acompañada de un identificador semántico natural (`subId String? @unique` o `key String @unique`) para contratos de API y rutas públicas.
-* **Inmutabilidad de `ordinal_position` DDL:** En esquemas iniciales, garantizar que `id` ocupe la posición física 1 y `subId`/`key` la posición física 2 en `CREATE TABLE`, asegurando legibilidad inmediata en herramientas de base de datos (DBeaver).
+* **Heurísticas de stack:** no viven en este archivo. El Orchestrator inyecta las 2-3 relevantes al proyecto en el §4 del contrato (`scripts/heuristics-select.mjs`, catálogo en `references/heuristics-catalog.json`).
 * **Disciplina Git ADR-007:** Tras validar que los esquemas y contratos compilan limpiamente, realizar staging quirúrgico (`git add docs/ packages/...`) y commit semántico local con ticket ID (`feat(common): ... (SSOT-XX)` o `docs(arch): ... (ADR-XX)`).
 * **PROHIBIDO ejecutar `git push`:** La sincronización remota queda reservada al Orchestrator.
 * **Reporte Mandatorio:** Emitir el reporte de retorno (§6 del Briefing Contract) al Orchestrator con el Commit SHA (`git rev-parse --short HEAD`), detalle de contratos aprobados y el bloque `### 💡 LEARNING & FRICTION LOG` ante novedades arquitectónicas.
-

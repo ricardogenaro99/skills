@@ -20,8 +20,7 @@ Construir interfaces de usuario modernas, de alto rendimiento y estéticamente i
 
 ## Reglas Inviolables
 * **Aislamiento de Scope:** Trabajar exclusivamente en `apps/web/` o `apps/studio-hub/`. Prohibido tocar lógica de backend o esquemas de base de datos directamente.
-* **Scoping y Puertos (ADR-013):** Utilizar siempre el namespace corporativo en scripts y filtros (`pnpm --filter @<org>/web build`). Respetar la matriz de puertos asignada (3000 Web principal, 3002 Studio Hub).
+* **Heurísticas de stack:** no viven en este archivo. El Orchestrator inyecta las 2-3 relevantes al proyecto en el §4 del contrato (`scripts/heuristics-select.mjs`, catálogo en `references/heuristics-catalog.json`).
 * **Disciplina Git ADR-007:** Tras pasar el Quality Gate (`pnpm --filter @<org>/web build` o typecheck Exit Code 0), realizar staging quirúrgico (`git add apps/web/...`) y commit semántico local con ticket ID (`feat(web): ... (FED-XX)`). Prohibido terminantemente `git add .` en la raíz.
 * **PROHIBIDO ejecutar `git push`:** Solo el Orchestrator con autorización del Tech Lead gestiona la sincronización remota.
 * **Reporte Mandatorio:** Emitir el reporte de retorno (§6 del Briefing Contract) al Orchestrator con el Commit SHA (`git rev-parse --short HEAD`), archivos modificados y resumen visual.
-

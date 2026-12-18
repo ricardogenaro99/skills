@@ -207,6 +207,9 @@ Fase B (enforcing): quitar `GENARYTH_HOOK_MODE=log` tras revisar el log con un s
 ### 6.1.2 Contract Claim (`scripts/contract-claim.mjs`)
 `claim` (OPEN → CLAIMED con `owner` y `worktree`) y `release` (→ OPEN). Dry-run por defecto; `--apply` escribe de forma atómica tras releer el archivo. Rechaza claims de contratos `LEGACY`, de otro owner o que solapen scopes con contratos `CLAIMED`. Cubierto por el self-test, incluida la resolución de contrato del hook por worktree.
 
+### 6.1.3 Heuristics Select (`scripts/heuristics-select.mjs`)
+Elige las 2-3 heurísticas a inyectar en el §4 del contrato. Fuentes: `references/heuristics-catalog.json` (ENTERPRISE_GLOBAL, 30 heurísticas migradas de los subagentes con sus etiquetas de `stack`) y el `.genaryth/learnings.json` del proyecto. Una heurística con stack que el proyecto no usa nunca se incluye (el stack se infiere de `tech_stack`/`stack` en `state.json` o se pasa con `--stack`); la mejor lección propia del repo ocupa siempre un hueco. Sin coincidencias devuelve vacío. Cubierto por el self-test.
+
 ### 6.2 Multi-Agent Benchmark Runner (`runner.ts` & `harness-cli.sh`)
 CLI con **dos modos que miden cosas distintas**:
 

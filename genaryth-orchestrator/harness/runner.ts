@@ -44,6 +44,8 @@ import { decide as hookDecide } from './hooks/claude-pretooluse.mjs';
 import { planSync, applyChanges, markBoard } from '../scripts/state-sync.mjs';
 // @ts-ignore: modulo JS sin tipos
 import { planClaim, applyClaim } from '../scripts/contract-claim.mjs';
+// @ts-ignore: modulo JS sin tipos
+import { selectHeuristics, inferStack, CATALOG_PATH } from '../scripts/heuristics-select.mjs';
 
 // Resolve directory path
 const __filename = fileURLToPath(import.meta.url);
@@ -902,6 +904,59 @@ export function checkContractClaim(): string[] {
   return fails;
 }
 
+// ==========================================
+// TEST DE HEURISTICAS (M-07)
+// ==========================================
+export function checkHeuristics(): string[] {
+  const fails: string[] = [];
+  const expect = (cond: boolean, msg: string) => { if (!cond) fails.push(`[heuristics] ${msg}`); };
+  const catalog = JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8'));
+  const list: Array<any> = catalog.heuristics || [];
+  const agents = fs.readdirSync(SUBAGENTS_DIR).filter((f) => f.endsWith('.md')).map((f) => f.replace(/^subagent-|\.md$/g, ''));
+
+  expect(list.length >= 30, `el catalogo debe conservar las 30 heuristicas migradas (hay ${list.length})`);
+  expect(new Set(list.map((h) => h.id)).size === list.length, 'ids del catalogo duplicados');
+  for (const h of list) {
+    if (!h.id || !h.title || !h.rule || !Array.isArray(h.areas) || !h.areas.length || !Array.isArray(h.stack)) fails.push(`[heuristics] entrada incompleta: ${h.id}`);
+    for (const a of h.areas || []) if (!agents.includes(a)) fails.push(`[heuristics] ${h.id}: area "${a}" no es un subagente`);
+  }
+  // Los subagentes ya no cargan heuristicas de stack, pero conservan lo universal
+  for (const f of fs.readdirSync(SUBAGENTS_DIR).filter((x) => x.endsWith('.md'))) {
+    const text = fs.readFileSync(path.join(SUBAGENTS_DIR, f), 'utf8');
+    for (const h of list) if (text.includes(`**${h.title}`)) fails.push(`[heuristics] ${f} aun contiene la heuristica migrada "${h.title}"`);
+    if (/## Reglas Inviolables/.test(text)) {
+      for (const must of ['Disciplina Git ADR-007', 'PROHIBIDO ejecutar `git push`', 'Reporte Mandatorio']) {
+        if (!text.includes(must)) fails.push(`[heuristics] ${f} perdio la regla universal "${must}"`);
+      }
+    }
+  }
+  for (const f of ['subagent-backend.md', 'subagent-devops.md']) {
+    expect(/heuristics-select/.test(fs.readFileSync(path.join(SUBAGENTS_DIR, f), 'utf8')), `${f} debe apuntar al selector`);
+  }
+
+  // Selector sobre un proyecto Hono + Prisma + Neon (sin NestJS ni AWS)
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gen-heu-'));
+  try {
+    fs.mkdirSync(path.join(root, '.genaryth'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.genaryth', 'state.json'), JSON.stringify({ stack: 'Turborepo + pnpm: apps/api (Hono v4 + Prisma 6 + Neon)' }));
+    fs.writeFileSync(path.join(root, '.genaryth', 'learnings.json'), JSON.stringify({ heuristics: [{ id: 'LRN-900', area: 'backend', context: 'Leccion local', rule: 'Regla propia del proyecto.', timestamp: '2026-12-01T00:00:00Z', scope: 'PROJECT_LOCAL' }] }));
+    const stack = inferStack(root, list.flatMap((h) => h.stack));
+    expect(stack.includes('prisma') && stack.includes('neon') && !stack.includes('nestjs') && !stack.includes('aws-cdk'), `inferencia de stack (${stack.join(',')})`);
+    const sel = selectHeuristics({ area: 'backend', stack, project: root, limit: 3 });
+    expect(sel.length === 3, 'respeta el limite de 3');
+    const all = selectHeuristics({ area: 'backend', stack, project: root, limit: 50 });
+    expect(all.length > 0 && !all.some((h: any) => h.stack.includes('nestjs') || h.stack.includes('aws-lambda')), 'no incluye heuristicas de un stack que el proyecto no usa (ni con limite alto)');
+    expect(sel.some((h: any) => h.id === 'LRN-900'), 'la leccion propia del proyecto ocupa un hueco');
+    expect(selectHeuristics({ area: 'backend', stack, project: root, limit: 1 }).length === 1, 'limit 1');
+    expect(selectHeuristics({ area: 'qa', stack, limit: 3 }).length === 0, 'area sin heuristicas devuelve vacio, no rellena');
+    const nest = selectHeuristics({ area: 'backend', stack: ['nestjs', 'prisma'], limit: 5 });
+    expect(nest.some((h: any) => h.stack.includes('nestjs')), 'con NestJS si aparecen las de NestJS');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+  return fails;
+}
+
 /** Verifica que guard, enforcer y JSON no divergen. Devuelve la lista de fallos (vacia = OK). */
 export function checkRulesConsistency(): string[] {
   const fails: string[] = [];
@@ -1057,10 +1112,10 @@ async function main() {
   // Test anti-divergencia (M-02): guard, enforcer y JSON deben coincidir.
   let rulesConsistent = true;
   if (!live) {
-    const fails = [...checkRulesConsistency(), ...checkContractLint(), ...checkPreToolUseHook(), ...checkStateSync(), ...checkContractClaim(), ...checkGitGraders(selectedSuites)];
+    const fails = [...checkRulesConsistency(), ...checkContractLint(), ...checkPreToolUseHook(), ...checkStateSync(), ...checkContractClaim(), ...checkHeuristics(), ...checkGitGraders(selectedSuites)];
     rulesConsistent = fails.length === 0;
     if (rulesConsistent) {
-      console.log(`${colors.green}✔ Reglas unificadas (guard/enforcer = JSON) y contract-lint, hook PreToolUse, state-sync y claim verificados.${colors.reset}`);
+      console.log(`${colors.green}✔ Reglas unificadas (guard/enforcer = JSON) y contract-lint, hook PreToolUse, state-sync, claim y heurísticas verificados.${colors.reset}`);
     } else {
       console.log(`${colors.red}✖ Divergencia de reglas (${fails.length}):${colors.reset}`);
       for (const f of fails) console.log(`  ${colors.red}↳${colors.reset} ${f}`);

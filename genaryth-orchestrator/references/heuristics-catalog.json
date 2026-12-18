@@ -1,0 +1,422 @@
+{
+  "$schema": "heuristics-catalog/1",
+  "version": "1.0.0",
+  "description": "Heurísticas ENTERPRISE_GLOBAL de stack migradas desde los subagentes (M-07). Mismo esquema base que .genaryth/learnings.json de los proyectos; `areas` = áreas que aplican, `stack` = etiquetas de tecnología para seleccionar por proyecto (vacío = aplica a cualquier stack). `stack[0]` es la etiqueta primaria: la heurística solo se ofrece a proyectos que la usan; las demás etiquetas solo suben su prioridad.",
+  "heuristics": [
+    {
+      "id": "HEU-ARCHITECT-01",
+      "areas": [
+        "architect"
+      ],
+      "stack": [
+        "pnpm",
+        "monorepo"
+      ],
+      "title": "Scoping Corporativo (ADR-013)",
+      "rule": "**Scoping Corporativo (ADR-013):** Todo nuevo paquete (`packages/*`) o contrato debe inicializarse bajo el namespace `@genaryth/*` o `@<org>/*` (ej. `@genaryth/contracts`, `@genaryth/ui`). Prohibidos nombres planos en `package.json`.",
+      "source": "subagent-architect",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-ARCHITECT-02",
+      "areas": [
+        "architect"
+      ],
+      "stack": [
+        "postgres"
+      ],
+      "title": "Erradicación del Schema `public`",
+      "rule": "**Erradicación del Schema `public`:** Diseñar schemas de PostgreSQL siempre con un schema explícito por proyecto o dominio (ej. `genaryth`, `kinpet`). Prohibido colocar tablas en `public`.",
+      "source": "subagent-architect",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-ARCHITECT-03",
+      "areas": [
+        "architect"
+      ],
+      "stack": [
+        "postgres",
+        "prisma"
+      ],
+      "title": "Arquitectura de Claves Dual (Surrogate Key `id Int` + Natural Key `subId String`)",
+      "rule": "**Arquitectura de Claves Dual (Surrogate Key `id Int` + Natural Key `subId String`):** Implementar obligatoriamente clave primaria numérica entera autoincremental de 4 bytes para índices B-Tree de alta velocidad y relaciones foráneas, acompañada de un identificador semántico natural (`subId String? @unique` o `key String @unique`) para contratos de API y rutas públicas.",
+      "source": "subagent-architect",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-ARCHITECT-04",
+      "areas": [
+        "architect"
+      ],
+      "stack": [
+        "postgres"
+      ],
+      "title": "Inmutabilidad de `ordinal_position` DDL",
+      "rule": "**Inmutabilidad de `ordinal_position` DDL:** En esquemas iniciales, garantizar que `id` ocupe la posición física 1 y `subId`/`key` la posición física 2 en `CREATE TABLE`, asegurando legibilidad inmediata en herramientas de base de datos (DBeaver).",
+      "source": "subagent-architect",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-BACKEND-01",
+      "areas": [
+        "backend"
+      ],
+      "stack": [
+        "pnpm",
+        "monorepo"
+      ],
+      "title": "Scoping y Puertos (ADR-013)",
+      "rule": "**Scoping y Puertos (ADR-013):** Utilizar siempre el namespace corporativo en scripts y filtros (`pnpm --filter @<org>/api test`). Respetar el puerto de escucha estándar (`process.env.PORT || 3001`).",
+      "source": "subagent-backend",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-BACKEND-02",
+      "areas": [
+        "backend"
+      ],
+      "stack": [
+        "prisma",
+        "postgres"
+      ],
+      "title": "Normalización Defensiva de Enums en PostgreSQL",
+      "rule": "**Normalización Defensiva de Enums en PostgreSQL:** Aplicar siempre `.toUpperCase().trim()` en servicios y controladores antes de pasar valores a Prisma para evitar fallos 500 por diferencias de mayúsculas/minúsculas.",
+      "source": "subagent-backend",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-BACKEND-03",
+      "areas": [
+        "backend"
+      ],
+      "stack": [],
+      "title": "Telemetría Honesta en Agregaciones",
+      "rule": "**Telemetría Honesta en Agregaciones:** Ante cero registros o falta de métricas, responder con valores reales (`null`, `0` o `Standby`); PROHIBIDO devolver promedios artificiales fijos (*hardcoded metrics*).",
+      "source": "subagent-backend",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-BACKEND-04",
+      "areas": [
+        "backend"
+      ],
+      "stack": [
+        "aws-lambda",
+        "nodejs"
+      ],
+      "title": "Captura de AWS Request ID & Salvaguarda Node.js 22",
+      "rule": "**Captura de AWS Request ID & Salvaguarda Node.js 22:** Inyectar `context.awsRequestId` en la primera línea del handler y proteger con `if (!requestId || requestId === 'undefined')` para prevenir cadenas literales erróneas.",
+      "source": "subagent-backend",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-BACKEND-05",
+      "areas": [
+        "backend"
+      ],
+      "stack": [
+        "typescript",
+        "nodejs"
+      ],
+      "title": "Resolución NodeNext ESM",
+      "rule": "**Resolución NodeNext ESM:** En paquetes compartidos (`packages/*`), declarar explícitamente la extensión `.js` en todas las importaciones relativas (`import { DTO } from \"./dto.js\"`).",
+      "source": "subagent-backend",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-BACKEND-06",
+      "areas": [
+        "backend"
+      ],
+      "stack": [
+        "prisma",
+        "postgres"
+      ],
+      "title": "DDL Idempotente y Regeneración de Prisma",
+      "rule": "**DDL Idempotente y Regeneración de Prisma:** Sentencias DDL deben usar `ADD COLUMN IF NOT EXISTS`; ejecutar `prisma generate` de inmediato tras modificar `schema.prisma`.",
+      "source": "subagent-backend",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-BACKEND-07",
+      "areas": [
+        "backend"
+      ],
+      "stack": [
+        "postgres"
+      ],
+      "title": "Erradicación del Schema `public`",
+      "rule": "**Erradicación del Schema `public`:** Operar siempre sobre el schema dedicado del proyecto en la connection string (`?schema=genaryth`, `?schema=kinpet`).",
+      "source": "subagent-backend",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-BACKEND-08",
+      "areas": [
+        "backend"
+      ],
+      "stack": [
+        "prisma"
+      ],
+      "title": "Principio Clean Slate Seed vs. Fixtures Aisladas",
+      "rule": "**Principio Clean Slate Seed vs. Fixtures Aisladas:** `pnpm db:seed` puebla exclusivamente catálogos maestros inmutables (`MasterReference`), dejando las tablas de negocio en exactamente 0 filas. Datos de prueba se aíslan en `seed-fixtures.ts` (`pnpm db:seed:fixtures`).",
+      "source": "subagent-backend",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-BACKEND-09",
+      "areas": [
+        "backend"
+      ],
+      "stack": [
+        "postgres",
+        "prisma"
+      ],
+      "title": "Resolución Isomórfica de Claves Duales",
+      "rule": "**Resolución Isomórfica de Claves Duales:** En contratos y DTOs, aceptar tanto identificadores numéricos como strings de negocio vía `z.union([z.number(), z.string()])`, resolviendo el `id Int` internamente.",
+      "source": "subagent-backend",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-BACKEND-10",
+      "areas": [
+        "backend"
+      ],
+      "stack": [
+        "nestjs",
+        "prisma"
+      ],
+      "title": "Prohibición de DDL en Lifecycle de NestJS (Anti-Patrón HTTP 502)",
+      "rule": "**Prohibición de DDL en Lifecycle de NestJS (Anti-Patrón HTTP 502):** PROHIBIDO ejecutar sentencias DDL manuales (`CREATE TABLE`, `CREATE TYPE`, `ensureSchemaAndSeed`) dentro de `onModuleInit`. En runtime solo se ejecuta `await this.$connect()`. Toda migración y seed se realiza en deployment (`prisma db push / migrate` y `prisma db seed`).",
+      "source": "subagent-backend",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-BACKEND-11",
+      "areas": [
+        "backend"
+      ],
+      "stack": [
+        "prisma",
+        "neon",
+        "supabase"
+      ],
+      "title": "Prisma Dual-URL Connection Pattern",
+      "rule": "**Prisma Dual-URL Connection Pattern:** Configurar siempre `DATABASE_URL` (subdominio `-pooler` vía PgBouncer para runtime) y `DIRECT_URL` (direct engine sin pooler para Prisma CLI DDL) en Neon/Supabase.",
+      "source": "subagent-backend",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-DEVOPS-01",
+      "areas": [
+        "devops"
+      ],
+      "stack": [
+        "aws-cdk",
+        "waf"
+      ],
+      "title": "Sintaxis Alfanumérica en WAFv2",
+      "rule": "**Sintaxis Alfanumérica en WAFv2:** PROHIBIDO utilizar paréntesis `()` o caracteres especiales en `CfnWebACL.description` (regex CloudFormation estricto).",
+      "source": "subagent-devops",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-DEVOPS-02",
+      "areas": [
+        "devops"
+      ],
+      "stack": [
+        "aws-cdk",
+        "apigateway",
+        "lambda"
+      ],
+      "title": "Control de Cuota Lambda (<20 KB)",
+      "rule": "**Control de Cuota Lambda (<20 KB):** Configurar siempre `scopePermissionToMethod: false` y `allowTestInvoke: false` en `apigateway.LambdaIntegration` para prevenir desbordes de tamaño de políticas IAM.",
+      "source": "subagent-devops",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-DEVOPS-03",
+      "areas": [
+        "devops"
+      ],
+      "stack": [
+        "aws-cdk",
+        "apigateway"
+      ],
+      "title": "CORS Universal a Nivel de Gateway",
+      "rule": "**CORS Universal a Nivel de Gateway:** Configurar obligatoriamente `DEFAULT_4XX` y `DEFAULT_5XX` en `GatewayResponses` con cabeceras `Access-Control-Allow-*`; preflights `OPTIONS` responden `204 No Content` con `ALL_ORIGINS`.",
+      "source": "subagent-devops",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-DEVOPS-04",
+      "areas": [
+        "devops"
+      ],
+      "stack": [
+        "aws",
+        "s3",
+        "apigateway"
+      ],
+      "title": "Carga Binaria Desacoplada (S3 Presigned URLs)",
+      "rule": "**Carga Binaria Desacoplada (S3 Presigned URLs):** Prohibido el envío de binarios en Base64 por API Gateway o Lambda; implementar siempre arquitectura de subida directa en 2 fases.",
+      "source": "subagent-devops",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-DEVOPS-05",
+      "areas": [
+        "devops"
+      ],
+      "stack": [
+        "aws-cdk",
+        "cloudfront"
+      ],
+      "title": "CloudFront Condicional en DESA",
+      "rule": "**CloudFront Condicional en DESA:** Manejar feature flag `ENABLE_CLOUDFRONT=false` por defecto en desarrollo para sortear límites de cuentas no verificadas (403), exponiendo directamente el API Gateway.",
+      "source": "subagent-devops",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-DEVOPS-06",
+      "areas": [
+        "devops"
+      ],
+      "stack": [
+        "aws-cdk"
+      ],
+      "title": "Aceleración con `--hotswap`",
+      "rule": "**Aceleración con `--hotswap`:** Para despliegues rápidos en desarrollo de Lambdas backend, proveer y utilizar `pnpm infra:deploy:fast` (`cdk deploy --hotswap`).",
+      "source": "subagent-devops",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-DEVOPS-07",
+      "areas": [
+        "devops"
+      ],
+      "stack": [
+        "docker"
+      ],
+      "title": "Conciencia de Recursos de Máquina (Resource-Aware Policy — ADR-014)",
+      "rule": "**Conciencia de Recursos de Máquina (Resource-Aware Policy — ADR-014):** Prohibido `LocalStack` o emuladores pesados (>1.5 GB RAM). Usar Docker `alpine-first` (`redis:7-alpine`, `postgres:16-alpine`), `cdk synth` en memoria y pruebas de assertions con `@aws-cdk/assertions`.",
+      "source": "subagent-devops",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-DEVOPS-08",
+      "areas": [
+        "devops"
+      ],
+      "stack": [
+        "docker",
+        "postgres"
+      ],
+      "title": "Topología Local Unificada",
+      "rule": "**Topología Local Unificada:** Compartir un único cluster central `genaryth-postgres-dev` (`postgres:16-alpine`, `localhost:5432`) y volumen `genaryth_pgdata`, segregando por bases de datos lógicas (`genaryth_dev`, `kinpet_dev`). Prohibido duplicar contenedores de Postgres en otros puertos.",
+      "source": "subagent-devops",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-DEVOPS-09",
+      "areas": [
+        "devops"
+      ],
+      "stack": [
+        "vercel",
+        "turborepo"
+      ],
+      "title": "Vercel Multi-Project & FinOps $0",
+      "rule": "**Vercel Multi-Project & FinOps $0:** Desacoplar aplicaciones de monorepo en proyectos Vercel independientes con Root Directory explícito y configurar `npx turbo-ignore` en el Ignored Build Step para cancelar builds redundantes y operar en cuota Hobby a $0.00.",
+      "source": "subagent-devops",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-DEVOPS-10",
+      "areas": [
+        "devops"
+      ],
+      "stack": [
+        "pnpm",
+        "monorepo"
+      ],
+      "title": "Higiene de `package.json` y Cero Prompts en CI",
+      "rule": "**Higiene de `package.json` y Cero Prompts en CI:** Poda obligatoria de dependencias huérfanas, orden semántico de claves con bloque `engines` (`node >=20.0.0`, `pnpm >=9.0.0`) y sustitución de prompts interactivos (ej. `next lint` sin config) por `tsc --noEmit` en scripts no interactivos.",
+      "source": "subagent-devops",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-DEVOPS-11",
+      "areas": [
+        "devops"
+      ],
+      "stack": [
+        "aws-cdk",
+        "lambda",
+        "neon",
+        "supabase"
+      ],
+      "title": "Topología Serverless Zero-Cost",
+      "rule": "**Topología Serverless Zero-Cost:** En DESA/TEST, desacoplar Lambdas de VPC (`vpc: undefined`) conectándolas directo por HTTPS a Neon/Supabase ($0.00/mes), eliminando NAT Gateways y Aurora ACUs continuas.",
+      "source": "subagent-devops",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-DEVOPS-12",
+      "areas": [
+        "devops"
+      ],
+      "stack": [
+        "aws",
+        "ssm"
+      ],
+      "title": "Gobernanza de Secretos FinOps",
+      "rule": "**Gobernanza de Secretos FinOps:** Usar preferentemente AWS SSM Parameter Store Standard ($0.00/mes) en lugar de AWS Secrets Manager ($0.40/mes) para llaves JWT y secretos estáticos.",
+      "source": "subagent-devops",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-DEVOPS-13",
+      "areas": [
+        "devops"
+      ],
+      "stack": [
+        "aws-cdk",
+        "s3"
+      ],
+      "title": "Resiliencia de Buckets S3 Retenidos (`RemovalPolicy.RETAIN`)",
+      "rule": "**Resiliencia de Buckets S3 Retenidos (`RemovalPolicy.RETAIN`):** Permitir reutilización de buckets de assets existentes o nombres configurables para evitar fallos de CloudFormation en re-despliegues de PROD, asegurando fallback dinámico de cuentas AWS (`process.env.AWS_ACCOUNT_ID`).",
+      "source": "subagent-devops",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-FRONTEND-01",
+      "areas": [
+        "frontend"
+      ],
+      "stack": [
+        "pnpm",
+        "monorepo"
+      ],
+      "title": "Scoping y Puertos (ADR-013)",
+      "rule": "**Scoping y Puertos (ADR-013):** Utilizar siempre el namespace corporativo en scripts y filtros (`pnpm --filter @<org>/web build`). Respetar la matriz de puertos asignada (3000 Web principal, 3002 Studio Hub).",
+      "source": "subagent-frontend",
+      "scope": "ENTERPRISE_GLOBAL"
+    },
+    {
+      "id": "HEU-MOBILE-01",
+      "areas": [
+        "mobile"
+      ],
+      "stack": [
+        "react-native"
+      ],
+      "title": "Cero Bloqueo del JS Thread",
+      "rule": "**Cero Bloqueo del JS Thread:** Prohibido ejecutar cómputos pesados o animaciones reactivas que congelen el hilo de JavaScript.",
+      "source": "subagent-mobile",
+      "scope": "ENTERPRISE_GLOBAL"
+    }
+  ]
+}

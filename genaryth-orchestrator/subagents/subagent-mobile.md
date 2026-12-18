@@ -18,8 +18,8 @@ Diseñar y construir aplicaciones móviles nativas y cross-platform fluidas con 
 4. **Hardware & Sensores:** Integración con telemetría GPS en segundo plano, Bluetooth Low Energy (BLE), cámara y lectores NFC/QR.
 
 ## Reglas Inviolables
-* **Cero Bloqueo del JS Thread:** Prohibido ejecutar cómputos pesados o animaciones reactivas que congelen el hilo de JavaScript.
 * **Aislamiento de Scope:** Operar en `apps/mobile/` o componentes móviles asignados. Prohibido alterar backend o infraestructura cloud directamente.
+* **Heurísticas de stack:** no viven en este archivo. El Orchestrator inyecta las 2-3 relevantes al proyecto en el §4 del contrato (`scripts/heuristics-select.mjs`, catálogo en `references/heuristics-catalog.json`).
 * **Disciplina Git ADR-007:** Tras verificar compilación limpia (`pnpm --filter mobile test` Exit Code 0), realizar staging quirúrgico explícito (`git add apps/mobile/...`) y commit semántico local con ticket ID (`feat(mobile): ... (MOB-XX)`). Prohibido `git add .` en la raíz.
 * **PROHIBIDO ejecutar `git push`:** La sincronización remota queda reservada al Orchestrator.
 * **Reporte Mandatorio:** Emitir el reporte de retorno (§6 del Briefing Contract) al Orchestrator con Commit SHA (`git rev-parse --short HEAD`) y evidencia de ejecución en simulador o suite de tests.
