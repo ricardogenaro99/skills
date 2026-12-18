@@ -102,7 +102,7 @@ El acceso a las herramientas del entorno está estrictamente segmentado según e
 ## 4. Policy Interceptor (Interceptor de Comandos en Runtime)
 
 > [!NOTE]
-> **Estado real:** las reglas viven en `interceptor-rules.json` y `pre-write-guard.ts` y hoy solo las consume `runner.ts`. Ningún agente las ejecuta como hook de pre-ejecución; la protección efectiva en repos son los git hooks y `local-enforcer.mjs`. Ver `agent-adapters.md` §7.
+> **Estado real:** desde M-02 `interceptor-rules.json` es la **fuente única** de comandos prohibidos y patrones de secretos; `pre-write-guard.ts`, `runner.ts` y `local-enforcer.mjs` la cargan con `rules-loader.mjs` y el self-test falla si divergen (casos `examples.block/allow` por regla y una muestra por patrón de secreto). Para añadir una regla: editarla en el JSON con sus ejemplos (y una muestra en `SECRET_SAMPLES` si es un secreto), no en el código. Ningún agente las ejecuta como hook de pre-ejecución; la protección efectiva en repos son los git hooks y `local-enforcer.mjs`. Ver `agent-adapters.md` §7.
 
 El **Policy Interceptor** valida de forma estática cualquier instrucción antes de su ejecución en el runtime o shell del sistema.
 
@@ -203,6 +203,9 @@ Para garantizar que los guardrails no dependan exclusivamente de la sesión de c
 │   └── learnings.json           # Heurísticas descubiertas bajo Protocolo ALF
 └── package.json                 # Script "harness:check" y "harness:check:staged"
 ```
+
+> [!NOTE]
+> **Copias en proyectos:** `.genaryth/harness/enforcer.mjs` de cada repo es una copia autocontenida (con sus propios patrones), no lee `interceptor-rules.json` de la skill. Tras cambiar reglas hay que resincronizarlas a mano; un `harness-sync` queda como mejora aparte. `genaryth` y `kinpet` ya difieren de la versión de la skill.
 
 ### 7.1 Integración en `package.json`
 Todo proyecto incorpora en su `package.json` raíz:

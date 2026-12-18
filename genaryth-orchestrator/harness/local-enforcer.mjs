@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { loadRules, findSecret } from './rules-loader.mjs';
 
 /**
  * Genaryth Autonomous Squad Framework (GASF v2.0)
@@ -10,38 +12,19 @@ import { execSync } from 'node:child_process';
  * directamente en la raíz de cualquier proyecto del ecosistema Genaryth.
  */
 
-// 1. Patrones de secretos estáticos (ignora placeholders de ejemplo como 'ghp_xxxx' o 'sk-xxxx')
-const SECRET_PATTERNS = [
-  { 
-    name: 'AWS Access Key ID', 
-    pattern: /\bAKIA[0-9A-Z]{16}\b/ 
-  },
-  { 
-    name: 'API Key (OpenAI, Anthropic, Stripe)', 
-    pattern: /\b(?:sk-[a-zA-Z0-9_-]{20,}|sk_live_[a-zA-Z0-9]{24,})\b/,
-    isFalsePositive: (match) => /^[a-zA-Z0-9_-]*x{4,}[a-zA-Z0-9_-]*$/i.test(match) || match.includes('sk-ant-api03-xxxx')
-  },
-  { 
-    name: 'GitHub Personal Access Token', 
-    pattern: /\bghp_[a-zA-Z0-9]{20,}\b/,
-    isFalsePositive: (match) => /^ghp_x+$/i.test(match) || match.includes('xxxxxxxxxx')
-  },
-  { 
-    name: 'Hardcoded JWT', 
-    pattern: /\beyJ[a-zA-Z0-9_-]{10,}\.eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}\b/,
-    isFalsePositive: (match) => match.includes('eyJxxx') || match.includes('xxxxxxxx')
-  },
-  { 
-    name: 'Hardcoded Private Key', 
-    pattern: /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/,
-    isFalsePositive: () => false
-  },
-  { 
-    name: 'Database URI with Credentials', 
-    pattern: /(?:postgres|postgresql|mysql|mongodb|redis):\/\/[a-zA-Z0-9_.-]+:[^@\s]+@[a-zA-Z0-9_.-]+/,
-    isFalsePositive: (match) => match.includes('user:password@localhost') || match.includes('user:pass@')
+// 1. Patrones de secretos: fuente unica interceptor-rules.json via rules-loader.mjs (M-02).
+const RULES = loadRules();
+
+/** Escanea `content` y devuelve las violaciones de secretos (una por regla). */
+export function scanSecrets(content, relPath = '') {
+  const out = [];
+  for (const sec of RULES.secrets) {
+    if (findSecret(sec, content)) {
+      out.push({ file: relPath, category: 'SECRET_LEAK', rule: sec.name, message: `Detectado potencial secreto hardcodeado (${sec.name}).` });
+    }
   }
-];
+  return out;
+}
 
 const IGNORED_DIRS = new Set([
   'node_modules',
@@ -126,22 +109,7 @@ function runAudit({ stagedOnly = false } = {}) {
     }
 
     // A. Escaneo de secretos
-    for (const sec of SECRET_PATTERNS) {
-      const match = content.match(sec.pattern);
-      if (match) {
-        const rawMatchedString = match[0];
-        if (sec.isFalsePositive && sec.isFalsePositive(rawMatchedString)) {
-          // Placeholder de UI o documentación, permitido
-          continue;
-        }
-        violations.push({
-          file: relPath,
-          category: 'SECRET_LEAK',
-          rule: sec.name,
-          message: `Detectado potencial secreto hardcodeado (${sec.name}).`
-        });
-      }
-    }
+    violations.push(...scanSecrets(content, relPath));
 
     // B. Hexagonal Boundary (dominio puro no debe importar infraestructura)
     if (relPath.includes('/domain/') || relPath.includes('/entities/')) {
@@ -199,6 +167,9 @@ function runAudit({ stagedOnly = false } = {}) {
   return true;
 }
 
-const isStagedOnly = process.argv.includes('--staged');
-const passed = runAudit({ stagedOnly: isStagedOnly });
-process.exit(passed ? 0 : 1);
+// Solo se ejecuta como CLI; al importarlo (tests) expone scanSecrets sin auditar el cwd.
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+  const isStagedOnly = process.argv.includes('--staged');
+  const passed = runAudit({ stagedOnly: isStagedOnly });
+  process.exit(passed ? 0 : 1);
+}

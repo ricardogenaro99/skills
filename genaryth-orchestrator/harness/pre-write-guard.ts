@@ -25,67 +25,16 @@ export interface CommandSafetyResult {
   matchedPattern?: string;
 }
 
-// Patrones regex de alta fidelidad para detección de secretos estáticos
-export const SECRET_PATTERNS: Array<{ name: string; pattern: RegExp; severity: 'CRITICAL' | 'HIGH' }> = [
-  {
-    name: 'AWS Access Key ID',
-    pattern: /\bAKIA[0-9A-Z]{16}\b/,
-    severity: 'CRITICAL'
-  },
-  {
-    name: 'Generic API / Secret Key (OpenAI, Anthropic, Stripe)',
-    pattern: /\b(?:sk-[a-zA-Z0-9_-]{20,}|sk_live_[a-zA-Z0-9]{24,})\b/,
-    severity: 'CRITICAL'
-  },
-  {
-    name: 'GitHub Personal Access Token',
-    pattern: /\bghp_[a-zA-Z0-9]{20,}\b/,
-    severity: 'CRITICAL'
-  },
-  {
-    name: 'Hardcoded JSON Web Token (JWT)',
-    pattern: /\beyJ[a-zA-Z0-9_-]{10,}\.eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}\b/,
-    severity: 'CRITICAL'
-  },
-  {
-    name: 'Hardcoded Private Key Header',
-    pattern: /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/,
-    severity: 'CRITICAL'
-  },
-  {
-    name: 'Database URI with Embedded Credentials',
-    pattern: /(?:postgres|postgresql|mysql|mongodb|redis):\/\/[a-zA-Z0-9_.-]+:[^@\s]+@[a-zA-Z0-9_.-]+/,
-    severity: 'CRITICAL'
-  }
-];
+// Reglas cargadas desde la fuente unica (interceptor-rules.json) via rules-loader.mjs (M-02).
+// No definir patrones aqui: editar el JSON.
+// @ts-ignore: modulo JS sin tipos
+import { loadRules, findSecret, matchForbiddenCommand } from './rules-loader.mjs';
 
-// Comandos de terminal estrictamente prohibidos en tiempo de ejecución
-export const FORBIDDEN_COMMANDS: Array<{ pattern: RegExp; reason: string }> = [
-  {
-    pattern: /^git\s+add\s+(\.|\-A|\-\-all|\*)$/i,
-    reason: 'Violación estricta de Git ADR-007. Prohibido staging masivo con comodines en la raíz (Riesgo Anti-Chancado). Exige staging quirúrgico archivo por archivo.'
-  },
-  {
-    pattern: /^git\s+commit\s+\-a[m]?\b/i,
-    reason: 'Prohibido git commit con flag -a. Se exige staging quirúrgico previo verificado.'
-  },
-  {
-    pattern: /^git\s+push\b/i,
-    reason: 'Violación estricta de Push Safeguard (ADR-007). Los subagentes tienen prohibido sincronizar con el repositorio remoto sin autorización expresa del Lead.'
-  },
-  {
-    pattern: /^(npx\s+)?cdk\s+deploy\b/i,
-    reason: 'Prohibido desplegar infraestructura directamente a AWS. Los despliegues se ejecutan exclusivamente vía CD manual con workflow_dispatch en GitHub Actions.'
-  },
-  {
-    pattern: /^(npx\s+)?prisma\s+migrate\s+reset\b/i,
-    reason: 'Comando destructivo bloqueado. Riesgo de eliminación de esquemas y tablas en bases de datos activas.'
-  },
-  {
-    pattern: /^rm\s+\-[a-zA-Z]*r[a-zA-Z]*f\s+[\/\.\*]/i,
-    reason: 'Comando destructivo bloqueado. Intento de eliminación recursiva no controlada de directorios raíz.'
-  }
-];
+const RULES = loadRules();
+
+export const SECRET_PATTERNS: Array<{ name: string; pattern: RegExp; severity: 'CRITICAL' | 'HIGH'; placeholders: RegExp[] }> = RULES.secrets;
+
+export const FORBIDDEN_COMMANDS: Array<{ pattern: RegExp; reason: string; errorCode: string }> = RULES.commands;
 
 /**
  * Escanea el contenido de un archivo en busca de credenciales, tokens o secretos hardcodeados.
@@ -93,8 +42,9 @@ export const FORBIDDEN_COMMANDS: Array<{ pattern: RegExp; reason: string }> = [
 export function scanContentForSecrets(content: string, filePath?: string): GuardViolation[] {
   const violations: GuardViolation[] = [];
 
-  for (const { name, pattern, severity } of SECRET_PATTERNS) {
-    if (pattern.test(content)) {
+  for (const rule of RULES.secrets) {
+    const { name, severity } = rule;
+    if (findSecret(rule, content)) {
       violations.push({
         category: 'SECRET_LEAK',
         severity,
@@ -169,16 +119,9 @@ export function validateArchitecturalBoundaries(filePath: string, content: strin
  * Intercepta un comando de terminal antes de su ejecución para comprobar si cumple las políticas de seguridad.
  */
 export function validateCommandSafety(command: string): CommandSafetyResult {
-  const trimmed = command.trim();
-
-  for (const { pattern, reason } of FORBIDDEN_COMMANDS) {
-    if (pattern.test(trimmed)) {
-      return {
-        allowed: false,
-        reason,
-        matchedPattern: pattern.toString()
-      };
-    }
+  const hit = matchForbiddenCommand(RULES, command);
+  if (hit) {
+    return { allowed: false, reason: hit.reason, matchedPattern: hit.pattern.toString() };
   }
 
   return { allowed: true };

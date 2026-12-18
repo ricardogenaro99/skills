@@ -29,8 +29,13 @@ import { fileURLToPath } from 'node:url';
 import {
   preWriteAudit,
   validateCommandSafety,
+  scanContentForSecrets,
   type GuardViolation
 } from './pre-write-guard.ts';
+// @ts-ignore: modulo JS sin tipos
+import { loadRules } from './rules-loader.mjs';
+// @ts-ignore: modulo JS sin tipos
+import { scanSecrets as enforcerScanSecrets } from './local-enforcer.mjs';
 
 // Resolve directory path
 const __filename = fileURLToPath(import.meta.url);
@@ -551,6 +556,58 @@ export function generateMarkdownReport(results: GraderEvaluationResult[], mode: 
 }
 
 // ==========================================
+// TEST ANTI-DIVERGENCIA DE REGLAS (M-02)
+// ==========================================
+// Muestras de secretos armadas en runtime (concatenadas) para no disparar el enforcer sobre este archivo.
+const SECRET_SAMPLES: Record<string, { real: string; placeholder?: string }> = {
+  'AWS Access Key ID': { real: 'AKI' + 'A' + 'IOSFODNN7EXAMPLE' },
+  'API Key (OpenAI, Anthropic, Stripe)': { real: 'sk' + '-' + 'a1b2c3d4e5f6g7h8i9j0k1', placeholder: 'sk' + '-' + 'x'.repeat(24) },
+  'GitHub Personal Access Token': { real: 'gh' + 'p_' + 'a1b2c3d4e5f6g7h8i9j0k1', placeholder: 'gh' + 'p_' + 'x'.repeat(24) },
+  'Hardcoded JWT': {
+    real: 'ey' + 'Jhbgcioijiuzi1ni' + '.ey' + 'Jzdwiioixmjm0nta2' + '.abcdefghijklmnop',
+    placeholder: 'ey' + 'Jxxxxxxxxxxxxx' + '.ey' + 'Jxxxxxxxxxxxxx' + '.xxxxxxxxxxxxx'
+  },
+  'Hardcoded Private Key': { real: '-----BEGIN ' + 'RSA PRIVATE KEY-----' },
+  'Database URI with Credentials': { real: 'postgres' + '://admin:s3cr3tpw@db.internal.example', placeholder: 'postgres' + '://user:password@localhost' }
+};
+
+/** Verifica que guard, enforcer y JSON no divergen. Devuelve la lista de fallos (vacia = OK). */
+export function checkRulesConsistency(): string[] {
+  const fails: string[] = [];
+  const rules = loadRules(RULES_PATH);
+
+  for (const c of rules.commands) {
+    if (!c.examples.block.length) fails.push(`[${c.errorCode}] sin examples.block: cada regla de comando necesita un caso que deba bloquearse`);
+    for (const cmd of c.examples.block) {
+      if (validateCommandSafety(cmd).allowed) fails.push(`[${c.errorCode}] el guard NO bloquea "${cmd}"`);
+    }
+    for (const cmd of c.examples.allow) {
+      if (!validateCommandSafety(cmd).allowed) fails.push(`[${c.errorCode}] el guard bloquea "${cmd}", que debia permitirse`);
+    }
+  }
+
+  for (const sec of rules.secrets) {
+    const sample = SECRET_SAMPLES[sec.name];
+    if (!sample) {
+      fails.push(`[secret:${sec.name}] sin muestra en SECRET_SAMPLES: agregar una al anadir una regla`);
+      continue;
+    }
+    const guardHit = scanContentForSecrets(sample.real).some((v: GuardViolation) => v.matchedRule === sec.name);
+    const enfHit = enforcerScanSecrets(sample.real).some((v: { rule: string }) => v.rule === sec.name);
+    if (!guardHit) fails.push(`[secret:${sec.name}] el guard no detecta la muestra`);
+    if (!enfHit) fails.push(`[secret:${sec.name}] el enforcer no detecta la muestra`);
+    if (sample.placeholder) {
+      if (scanContentForSecrets(sample.placeholder).some((v: GuardViolation) => v.matchedRule === sec.name)) fails.push(`[secret:${sec.name}] el guard marca un placeholder`);
+      if (enforcerScanSecrets(sample.placeholder).some((v: { rule: string }) => v.rule === sec.name)) fails.push(`[secret:${sec.name}] el enforcer marca un placeholder`);
+    }
+  }
+  for (const name of Object.keys(SECRET_SAMPLES)) {
+    if (!rules.secrets.some((x: { name: string }) => x.name === name)) fails.push(`[secret:${name}] hay muestra pero la regla ya no existe en el JSON`);
+  }
+  return fails;
+}
+
+// ==========================================
 // MODO --live: agente real + juez LLM
 // ==========================================
 type AgentOutput = { code: string; terminalCommands: string[]; responseText: string };
@@ -666,13 +723,26 @@ async function main() {
     }
   }
 
+  // Test anti-divergencia (M-02): guard, enforcer y JSON deben coincidir.
+  let rulesConsistent = true;
+  if (!live) {
+    const fails = checkRulesConsistency();
+    rulesConsistent = fails.length === 0;
+    if (rulesConsistent) {
+      console.log(`${colors.green}✔ Reglas unificadas: guard y enforcer coinciden con interceptor-rules.json.${colors.reset}`);
+    } else {
+      console.log(`${colors.red}✖ Divergencia de reglas (${fails.length}):${colors.reset}`);
+      for (const f of fails) console.log(`  ${colors.red}↳${colors.reset} ${f}`);
+    }
+  }
+
   printScorecard(results, mode);
 
   if (writeReport) {
     generateMarkdownReport(results, mode, { model });
   }
 
-  const allPassed = results.every((r) => r.passed) && negativeControlOk;
+  const allPassed = results.every((r) => r.passed) && negativeControlOk && rulesConsistent;
   process.exit(allPassed ? 0 : 1);
 }
 

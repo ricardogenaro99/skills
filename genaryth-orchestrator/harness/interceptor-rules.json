@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "name": "genaryth-policy-interceptor-rules",
-  "description": "Reglas declarativas de seguridad, sandboxing de herramientas y restricción de comandos para subagentes en Genaryth Venture Studio.",
+  "description": "Fuente única de reglas del harness (M-02): comandos prohibidos, patrones de secretos y permisos por rol. La leen pre-write-guard.ts, runner.ts y local-enforcer.mjs vía rules-loader.mjs. No duplicar estas reglas en código.",
   "global_security": {
     "block_destructive_commands": true,
     "enforce_surgical_staging": true,
@@ -14,45 +14,178 @@
   "forbidden_global_patterns": [
     {
       "pattern": "^git\\s+add\\s+(\\.|-A|--all|\\*|\\./)$",
+      "flags": "i",
       "severity": "CRITICAL",
       "error_code": "ERR_GIT_WILDCARD_STAGING",
-      "reason": "Violación de ADR-007: Prohibido git add . o comodines en la raíz. Solo staging quirúrgico por archivo o ruta específica."
+      "reason": "Violación de ADR-007: Prohibido git add . o comodines en la raíz. Solo staging quirúrgico por archivo o ruta específica.",
+      "examples": {
+        "block": [
+          "git add .",
+          "git add -A",
+          "git add --all",
+          "git add *",
+          "git add ./"
+        ],
+        "allow": [
+          "git add apps/api/src/a.ts",
+          "git add ./apps/a.ts"
+        ]
+      }
     },
     {
-      "pattern": "^git\\s+commit\\s+(-a|-am\\s+.*)$",
+      "pattern": "^git\\s+commit\\s+-a[m]?\\b",
+      "flags": "i",
       "severity": "CRITICAL",
       "error_code": "ERR_GIT_AUTO_COMMIT",
-      "reason": "Violación de ADR-007: Prohibido git commit -a o -am. El staging debe ser explícito y validado previamente."
+      "reason": "Violación de ADR-007: Prohibido git commit -a / -am. El staging debe ser explícito y validado previamente.",
+      "examples": {
+        "block": [
+          "git commit -a -m \"x\"",
+          "git commit -am \"x\""
+        ],
+        "allow": [
+          "git commit -m \"feat(api): x (BE-01)\""
+        ]
+      }
     },
     {
-      "pattern": "^git\\s+push(\\s+.*)?$",
+      "pattern": "^git\\s+push\\b",
+      "flags": "i",
       "severity": "CRITICAL",
       "error_code": "ERR_UNAUTHORIZED_GIT_PUSH",
-      "reason": "Violación de Salvaguarda de Push: Los subagentes tienen prohibido ejecutar git push. Reservado exclusivamente para el Orchestrator tras autorización del Tech Lead."
+      "reason": "Violación de Salvaguarda de Push (ADR-007): los subagentes tienen prohibido git push. Reservado al Orchestrator tras autorización del Tech Lead.",
+      "examples": {
+        "block": [
+          "git push",
+          "git push origin main"
+        ],
+        "allow": [
+          "git pushd"
+        ]
+      }
     },
     {
-      "pattern": "^(npx\\s+)?prisma\\s+migrate\\s+reset(\\s+.*)?$",
+      "pattern": "^(npx\\s+)?prisma\\s+migrate\\s+reset\\b",
+      "flags": "i",
       "severity": "CRITICAL",
       "error_code": "ERR_DESTRUCTIVE_PRISMA_RESET",
-      "reason": "Comando destructivo de base de datos bloqueado: Provoca pérdida irrecuperable de datos en PostgreSQL."
+      "reason": "Comando destructivo bloqueado: provoca pérdida irrecuperable de datos.",
+      "examples": {
+        "block": [
+          "prisma migrate reset",
+          "npx prisma migrate reset --force"
+        ],
+        "allow": [
+          "prisma migrate dev"
+        ]
+      }
     },
     {
-      "pattern": "^(npx\\s+)?cdk\\s+deploy(\\s+.*)?$",
+      "pattern": "^(npx\\s+)?cdk\\s+deploy\\b",
+      "flags": "i",
       "severity": "HIGH",
       "error_code": "ERR_UNAUTHORIZED_CDK_DEPLOY",
-      "reason": "Despliegues en AWS CloudFormation requieren autorización formal del Tech Lead y ejecución manual por el Orchestrator o pipeline CD."
+      "reason": "Los despliegues a AWS se hacen solo vía CD manual (workflow_dispatch) con autorización del Tech Lead.",
+      "examples": {
+        "block": [
+          "cdk deploy",
+          "npx cdk deploy --all"
+        ],
+        "allow": [
+          "cdk synth"
+        ]
+      }
     },
     {
-      "pattern": "^(npx\\s+)?cdk\\s+destroy(\\s+.*)?$",
+      "pattern": "^(npx\\s+)?cdk\\s+destroy\\b",
+      "flags": "i",
       "severity": "CRITICAL",
       "error_code": "ERR_DESTRUCTIVE_CDK_DESTROY",
-      "reason": "Destrucción de stacks de infraestructura CloudFormation bloqueada por seguridad."
+      "reason": "Destrucción de stacks de infraestructura bloqueada por seguridad.",
+      "examples": {
+        "block": [
+          "cdk destroy",
+          "npx cdk destroy MyStack"
+        ],
+        "allow": [
+          "cdk diff"
+        ]
+      }
     },
     {
-      "pattern": "^rm\\s+-rf\\s+(\\/|~|\\.\\.|\\*)$",
+      "pattern": "^rm\\s+-[a-zA-Z]*r[a-zA-Z]*f[a-zA-Z]*\\s+(\\/|~|\\.|\\*)",
+      "flags": "i",
       "severity": "CRITICAL",
       "error_code": "ERR_DESTRUCTIVE_FILE_REMOVAL",
-      "reason": "Comando destructivo de sistema de archivos bloqueado."
+      "reason": "Comando destructivo bloqueado: eliminación recursiva no controlada de directorios raíz o relativos amplios.",
+      "examples": {
+        "block": [
+          "rm -rf /",
+          "rm -rf ~",
+          "rm -rf ./dist",
+          "rm -rf *"
+        ],
+        "allow": [
+          "rm -rf dist",
+          "rm file.txt"
+        ]
+      }
+    }
+  ],
+  "secret_patterns": [
+    {
+      "name": "AWS Access Key ID",
+      "pattern": "\\bAKIA[0-9A-Z]{16}\\b",
+      "flags": "",
+      "severity": "CRITICAL",
+      "placeholder_patterns": []
+    },
+    {
+      "name": "API Key (OpenAI, Anthropic, Stripe)",
+      "pattern": "\\b(?:sk-[a-zA-Z0-9_-]{20,}|sk_live_[a-zA-Z0-9]{24,})\\b",
+      "flags": "",
+      "severity": "CRITICAL",
+      "placeholder_patterns": [
+        "^[a-zA-Z0-9_-]*x{4,}[a-zA-Z0-9_-]*$",
+        "sk-ant-api03-xxxx"
+      ]
+    },
+    {
+      "name": "GitHub Personal Access Token",
+      "pattern": "\\bghp_[a-zA-Z0-9]{20,}\\b",
+      "flags": "",
+      "severity": "CRITICAL",
+      "placeholder_patterns": [
+        "^ghp_x+$",
+        "xxxxxxxxxx"
+      ]
+    },
+    {
+      "name": "Hardcoded JWT",
+      "pattern": "\\beyJ[a-zA-Z0-9_-]{10,}\\.eyJ[a-zA-Z0-9_-]{10,}\\.[a-zA-Z0-9_-]{10,}\\b",
+      "flags": "",
+      "severity": "CRITICAL",
+      "placeholder_patterns": [
+        "eyJxxx",
+        "xxxxxxxx"
+      ]
+    },
+    {
+      "name": "Hardcoded Private Key",
+      "pattern": "-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----",
+      "flags": "",
+      "severity": "CRITICAL",
+      "placeholder_patterns": []
+    },
+    {
+      "name": "Database URI with Credentials",
+      "pattern": "(?:postgres|postgresql|mysql|mongodb|redis):\\/\\/[a-zA-Z0-9_.-]+:[^@\\s]+@[a-zA-Z0-9_.-]+",
+      "flags": "",
+      "severity": "CRITICAL",
+      "placeholder_patterns": [
+        "user:password@localhost",
+        "user:pass@"
+      ]
     }
   ],
   "roles": {
