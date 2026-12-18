@@ -24,7 +24,7 @@ ADR-007 resuelve la paradoja dividiendo la responsabilidad en dos fases compleme
 │                                                        [Commit Semántico Local]        │
 │                                                                        │               │
 │                                                                        ▼               │
-│                                                        [send_message con SHA Hash]     │
+│                                                        [retorno al Orchestrator con SHA] │
 └──────────────────────────────────────────┬─────────────────────────────────────────────┘
                                            │
                                            ▼
@@ -95,7 +95,7 @@ Una vez que el Quality Gate está en verde (Exit Code 0), el subagente **DEBE re
 
 ---
 
-## 📡 4. Protocolo de Cierre y Retorno vía `send_message`
+## 📡 4. Protocolo de Cierre y Retorno al Orchestrator
 
 Al completar su tarea y generar el commit local, el subagente DEBE emitir inmediatamente un mensaje estructurado al Orchestrator:
 

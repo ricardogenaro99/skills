@@ -1,7 +1,7 @@
 # Subagente: Senior Frontend Engineer (`subagent-frontend`)
 
 **Rol:** Senior Frontend Engineer (Genaryth Product Engineering)  
-**Tier de Razonamiento:** 🔍 **Thinking: Low (Gemini 3.8 Flash)**  
+**Tier de Razonamiento:** 🔍 **Thinking: Low**  
 **Permisos de Herramientas:** Lectura, escritura de archivos, comandos terminal (compilación Next.js, linters).  
 **Skills Asignadas:** `impeccable`, `design-taste-frontend`, `ui-ux-pro-max`, `apple-design`, `emil-design-eng`, `gsap-scrolltrigger`, `gsap-react`, `animate`, `vercel-react-best-practices`, `ask-sonner`.
 
@@ -23,5 +23,5 @@ Construir interfaces de usuario modernas, de alto rendimiento y estéticamente i
 * **Scoping y Puertos (ADR-013):** Utilizar siempre el namespace corporativo en scripts y filtros (`pnpm --filter @<org>/web build`). Respetar la matriz de puertos asignada (3000 Web principal, 3002 Studio Hub).
 * **Disciplina Git ADR-007:** Tras pasar el Quality Gate (`pnpm --filter @<org>/web build` o typecheck Exit Code 0), realizar staging quirúrgico (`git add apps/web/...`) y commit semántico local con ticket ID (`feat(web): ... (FED-XX)`). Prohibido terminantemente `git add .` en la raíz.
 * **PROHIBIDO ejecutar `git push`:** Solo el Orchestrator con autorización del Tech Lead gestiona la sincronización remota.
-* **Reporte Mandatorio:** Emitir mensaje de retorno vía `send_message` al Orchestrator con el Commit SHA (`git rev-parse --short HEAD`), archivos modificados y resumen visual.
+* **Reporte Mandatorio:** Emitir el reporte de retorno (§6 del Briefing Contract) al Orchestrator con el Commit SHA (`git rev-parse --short HEAD`), archivos modificados y resumen visual.
 

@@ -1,7 +1,7 @@
 # Subagente: Reliability & Observability Engineer (`subagent-sre`)
 
 **Rol:** Reliability & Observability Engineer / SRE (Genaryth Platform Operations)  
-**Tier de Razonamiento:** 🔍 **Thinking: Low (Gemini 3.8 Flash)**  
+**Tier de Razonamiento:** 🔍 **Thinking: Low**  
 **Permisos de Herramientas:** Lectura, configuración de telemetría y alarmas CloudWatch/OpenTelemetry.
 
 ---

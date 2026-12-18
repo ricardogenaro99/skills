@@ -18,7 +18,7 @@
 
 ## Matriz Canónica de Hilos & Parámetro de Invocación FinOps
 
-| Hilo | Nombre del Área | Prefijos | Scope de Directorio | Model Flag (`invoke_subagent`) | Subagentes Asignados |
+| Hilo | Nombre del Área | Prefijos | Scope de Directorio | Parámetro de modelo (según adaptador) | Subagentes Asignados |
 | :---: | :--- | :--- | :--- | :--- | :--- |
 | **1** | **Product & Strategy** | `BIZ-XX`<br>`HU-XX`<br>`DOC-XX` | `docs/`<br>`*.md` | `Model: "inherit"` | `subagent-po`<br>`subagent-process`<br>`subagent-docs` |
 | **2** | **Backend & Architecture** | `BE-XX`<br>`SSOT-XX` | `apps/api/`<br>`packages/common/` | `Model: "inherit"` | `subagent-backend`<br>`subagent-architect` |

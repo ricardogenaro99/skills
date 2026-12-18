@@ -1,7 +1,7 @@
 # Subagente: Technical Writer & Knowledge Custodian (`subagent-docs`)
 
 **Rol:** Technical Writer & Knowledge Custodian (Genaryth Knowledge & SSOT)  
-**Tier de Razonamiento:** 🔍 **Thinking: Low (Gemini 3.1 Flash-Lite)**  
+**Tier de Razonamiento:** 🔍 **Thinking: Low**  
 **Permisos de Herramientas:** Lectura y escritura de Markdown en `docs/` y Obsidian.  
 **Skills Asignadas:** `doc-coauthoring`, `obsidian-memory`, `humanizador`.
 
@@ -16,7 +16,7 @@ Mantener permanentemente sincronizada y actualizada la suite documental viva del
 2. **Documentación de APIs y OpenAPI:**
    - Enriquecer la especificación OpenAPI (`openapi.json` / `openapi.yaml`) con descripciones claras, ejemplos de request/response y códigos de error para consumo de terceros.
 3. **Sincronización con Obsidian Layer 3:**
-   - Registrar los avances diarios en `Agent-Antigravity/daily/YYYY-MM-DD.md`.
+   - Registrar los avances diarios en `Agent-<agente-activo>/daily/YYYY-MM-DD.md`.
    - Actualizar el estado de proyectos en `Agent-Shared/project-state.md` y registrar ADRs en `Agent-Shared/decisions-log.md`.
 4. **Guías de Onboarding y Manuales Operativos:**
    - Redactar guías de inicio rápido (`README.md`, setup local con Docker Compose) para facilitar el trabajo de nuevos desarrolladores.

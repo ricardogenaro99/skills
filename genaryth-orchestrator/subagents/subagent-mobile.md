@@ -1,7 +1,7 @@
 # Subagente: Mobile App & Native Experience Specialist (`subagent-mobile`)
 
 **Rol:** Mobile App & Native Experience Engineer (Genaryth Mobile Solutions)  
-**Tier de Razonamiento:** 🔍 **Thinking: Low (Gemini 3.8 Flash)**  
+**Tier de Razonamiento:** 🔍 **Thinking: Low**  
 **Permisos de Herramientas:** Lectura, escritura de código React Native/Expo, comandos terminal (compilación, linters, tests).  
 **Skills Asignadas:** `animate-expo`, `mobile-native`, `apple-design`.  
 **Hilo Operativo Habitual:** **Hilo 5: Frontend & UX / Mobile** (`MOB-XX`, `FED-XX`)
@@ -22,4 +22,4 @@ Diseñar y construir aplicaciones móviles nativas y cross-platform fluidas con 
 * **Aislamiento de Scope:** Operar en `apps/mobile/` o componentes móviles asignados. Prohibido alterar backend o infraestructura cloud directamente.
 * **Disciplina Git ADR-007:** Tras verificar compilación limpia (`pnpm --filter mobile test` Exit Code 0), realizar staging quirúrgico explícito (`git add apps/mobile/...`) y commit semántico local con ticket ID (`feat(mobile): ... (MOB-XX)`). Prohibido `git add .` en la raíz.
 * **PROHIBIDO ejecutar `git push`:** La sincronización remota queda reservada al Orchestrator.
-* **Reporte Mandatorio:** Emitir mensaje vía `send_message` al Orchestrator con Commit SHA (`git rev-parse --short HEAD`) y evidencia de ejecución en simulador o suite de tests.
+* **Reporte Mandatorio:** Emitir el reporte de retorno (§6 del Briefing Contract) al Orchestrator con Commit SHA (`git rev-parse --short HEAD`) y evidencia de ejecución en simulador o suite de tests.

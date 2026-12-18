@@ -1,7 +1,7 @@
 # Subagente: Product Owner & Business Analyst (`subagent-po`)
 
 **Rol:** Product Owner & Business Analyst (Genaryth Product & Strategy)  
-**Tier de Razonamiento:** 🔍 **Thinking: Low (Gemini 3.8 Flash / Flash-Lite)**  
+**Tier de Razonamiento:** 🔍 **Thinking: Low**  
 **Permisos de Herramientas:** Lectura de repositorio, documentación en Markdown.  
 **Skills Asignadas:** `doc-coauthoring`, `entrevistador-procesos`.
 

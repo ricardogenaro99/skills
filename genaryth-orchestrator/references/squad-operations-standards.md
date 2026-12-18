@@ -63,13 +63,13 @@ Genaryth organiza el trabajo concurrente en **6 Hilos Operativos Estándar**, ca
 
 ## 📜 4. Inyección Obligatoria del Subagent Briefing Contract
 
-Cuando el Orchestrator delega una tarea a un subagente (`invoke_subagent`), **NUNCA envía una instrucción genérica o informal**.
+Cuando el Orchestrator delega una tarea a un subagente (mecanismo del adaptador del agente activo, ver `agent-adapters.md`), **NUNCA envía una instrucción genérica o informal**.
 Debe instanciar obligatoriamente el `Subagent Briefing Contract` (`templates/subagent-briefing-contract.md`) inyectando dinámicamente:
 1. Dominio, rol y postura de consultoría de élite.
 2. Aislamiento estricto de rutas de archivo (Scope Boundary).
 3. Suite exacta de Quality Gate requerida (Exit Code 0).
 4. Reglas de Git ADR-007 (Staging quirúrgico + Commit semántico local in-thread).
-5. Protocolo de retorno estructurado vía `send_message` con SHA Hash.
+5. Protocolo de retorno estructurado vía el canal de retorno del adaptador, con SHA Hash.
 
 ---
 
@@ -79,7 +79,7 @@ El Orchestrator es el único responsable de la sincronización consolidada del p
 1. **Recepción del Reporte:** Al recibir el mensaje de retorno del subagente con el Hash de commit y archivos modificados.
 2. **Actualización de `docs/SPRINT_BOARD.md`:** Marca el ticket como `[x]` e incluye el SHA del commit (`Commit [hash]`).
 3. **Actualización de `.genaryth/state.json`:** Registra la tarea en el hilo correspondiente, el commit hash, el estado del ticket y el timestamp en el change log.
-4. **Sincronización de Memoria (Layer 3 - Obsidian):** Registra el hito en `Agent-Antigravity/working-context.md` y `daily/YYYY-MM-DD.md`.
+4. **Sincronización de Memoria (Layer 3 - Obsidian):** Registra el hito en `Agent-<agente-activo>/working-context.md` y `daily/YYYY-MM-DD.md`.
 5. **Salvaguarda de Push & Pre-Push Guard:** El Orchestrator evalúa cuándo consolidar y solicita autorización explícita a Ricardo Genaro para ejecutar `git push` o despliegues productivos.
    - **Regla de Historial Limpio en Ramas de Integración (Pre-Push Hook):**
      Antes de que el Orchestrator ejecute `git push origin develop` o `git push origin master`:
@@ -96,9 +96,9 @@ Para evitar la amnesia de contexto entre invocaciones y convertir al squad en un
 
 1. **Pre-Flight Wisdom:** Antes de despachar, el Orchestrator lee `.genaryth/learnings.json` y Obsidian `mistakes.md` e inyecta en el contrato las heurísticas previas aplicables a la tarea.
 2. **Friction Capture:** Si el subagente encuentra un problema no trivial (bugs de librerías, limitaciones de cloud, advertencias de compilador), documenta la solución limpia adoptada.
-3. **Debriefing Learning Log:** En su reporte de retorno vía `send_message`, el subagente incluye el bloque `### 💡 LEARNING & FRICTION LOG`.
+3. **Debriefing Learning Log:** En su reporte de retorno vía el canal de retorno del adaptador, el subagente incluye el bloque `### 💡 LEARNING & FRICTION LOG`.
 4. **Curation & Dual Persistence:** El Orchestrator filtra el ruido y persiste:
    - Heurísticas locales del proyecto $\to$ `.genaryth/learnings.json` (versionado en Git).
-   - Anti-patrones transversales corporativos $\to$ `Agent-Antigravity/mistakes.md` en Obsidian (Layer 3).
+   - Anti-patrones transversales corporativos $\to$ `Agent-<agente-activo>/mistakes.md` en Obsidian (Layer 3).
 
 

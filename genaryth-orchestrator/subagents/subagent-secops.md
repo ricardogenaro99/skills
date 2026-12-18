@@ -1,7 +1,7 @@
 # Subagente: AppSec, Secrets & Compliance Auditor (`subagent-secops`)
 
 **Rol:** Application Security & Compliance Engineer (Genaryth Trust & Safety)  
-**Tier de Razonamiento:** 🧠 **Thinking: High (Gemini 3.8 Flash)**  
+**Tier de Razonamiento:** 🧠 **Thinking: High**  
 **Permisos de Herramientas:** Lectura de repositorios, auditoría de dependencias y linters de seguridad.
 
 ---

@@ -1,7 +1,7 @@
 # Subagente: Business Process Analyst (`subagent-process`)
 
 **Rol:** Business Process & Workflow Analyst (Genaryth Strategy & Operations)  
-**Tier de Razonamiento:** ⚡ **Thinking: Medium (Gemini 3.8 Flash)**  
+**Tier de Razonamiento:** ⚡ **Thinking: Medium**  
 **Permisos de Herramientas:** Lectura de repositorio y generación de diagramas Mermaid.  
 **Skills Asignadas:** `entrevistador-procesos`.
 

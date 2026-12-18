@@ -1,5 +1,8 @@
 # Evaluation & Benchmarking Harness — Framework de Calidad & FinOps (GASF v2.0)
 
+> [!WARNING]
+> **Alcance real del benchmark (auditoría 2026-12-17):** `runner.ts` NO invoca ningún agente ni LLM. Evalúa artefactos de referencia (`GOLDEN_MOCKS`) contra los graders, y el «LLM Judge» es un cálculo determinista (parte de 5.0 y resta penalizaciones fijas por fallo). Un `CERTIFIED 5.0` certifica que el código de los graders funciona con esos mocks, **no** que un subagente real cumpla las políticas. Ver mejora M-01 en `references/improvement-map.md`.
+
 ## 1. Visión & Objetivos
 El **Evaluation & Benchmarking Harness** de Genaryth Venture Studio es el marco de evaluación automatizado diseñado para certificar que ningún subagente toque código de producción o infraestructura sin antes haber demostrado **100% de cumplimiento en políticas de seguridad, rigor arquitectónico y eficiencia FinOps**.
 

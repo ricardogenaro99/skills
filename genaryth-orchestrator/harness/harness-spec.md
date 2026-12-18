@@ -79,9 +79,9 @@ El motor de poda aplica **Inyección Quirúrgica** basada en el rol del subagent
 
 El acceso a las herramientas del entorno está estrictamente segmentado según el principio de privilegio mínimo (*Least Privilege*):
 
-| Rol / Subagente | Lectura (`view_file`, grep) | Escritura (`write_to_file`, `replace_file_content`) | Terminal (`run_command`) | Delegación (`invoke_subagent`) | Git Remote (`git push`) |
+| Rol / Subagente | Lectura (leer archivo, grep) | Escritura (crear/editar archivo) | Terminal (shell) | Delegación (despacho de contrato) | Git Remote (`git push`) |
 | :--- | :---: | :--- | :--- | :---: | :---: |
-| **Orchestrator Lead** | Global | 🚫 **Manos Limpias:** Solo `docs/**`, `.genaryth/**`, `GEMINI.md` | Comandos de inspección, git push autorizado | ✅ Si (Obligatorio) | ✅ Si (Con HitL) |
+| **Orchestrator Lead** | Global | 🚫 **Manos Limpias:** Solo `docs/**`, `.genaryth/**`, `AGENTS.md` | Comandos de inspección, git push autorizado | ✅ Si (Obligatorio) | ✅ Si (Con HitL) |
 | **subagent-architect** | Global | Solo `docs/**`, `packages/common/**`, contratos | Comandos de validación (`npx openapi-generator`, `tsc`) | ❌ No | 🚫 PROHIBIDO |
 | **subagent-backend** | Global | `apps/api/**`, `packages/**` | Tests, compilación, Prisma generate local | ❌ No | 🚫 PROHIBIDO |
 | **subagent-frontend** | Global | `apps/web/**`, `packages/**` | Tests, Next.js build local, Playwright component | ❌ No | 🚫 PROHIBIDO |
@@ -89,16 +89,20 @@ El acceso a las herramientas del entorno está estrictamente segmentado según e
 | **subagent-qa** | Global | `apps/*/e2e/**`, `apps/*/tests/**`, `docs/qa/**` | Jest, Vitest, Playwright E2E | ❌ No | 🚫 PROHIBIDO |
 | **subagent-secops** | Global | `docs/security/**`, políticas de seguridad | Auditorías de dependencias (`pnpm audit`, trivy) | ❌ No | 🚫 PROHIBIDO |
 | **subagent-data-ai** | Global | `apps/ai-worker/**`, scripts de datos, prompts | Python/TS runner, tests de embeddings | ❌ No | 🚫 PROHIBIDO |
-| **subagent-bpa** | Global | `docs/processes/**`, diagramas de flujo BPMN/Mermaid | Validación de documentación, linters Markdown | ❌ No | 🚫 PROHIBIDO |
+| **subagent-process** | Global | `docs/processes/**`, diagramas Mermaid/BPMN | Linters Markdown | ❌ No | 🚫 PROHIBIDO |
 | **subagent-po** | Global | `docs/requirements/**`, `PRODUCT_SPEC_*.md` | Solo lectura / inspección de requerimientos | ❌ No | 🚫 PROHIBIDO |
-| **subagent-sre** | Global | `infrastructure/monitoring/**`, alertas CloudWatch | Pruebas de estrés k6, inspección de métricas | ❌ No | 🚫 PROHIBIDO |
-| **subagent-finops** | Global | `docs/finops/**`, reportes de estimación | Infracost, estimadores de presupuesto | ❌ No | 🚫 PROHIBIDO |
+| **subagent-docs** | Global | `docs/**`, `README.md`, guías de onboarding | Linters de documentación (`markdownlint`) | ❌ No | 🚫 PROHIBIDO |
+| **subagent-uiux** | Global | `docs/design/**`, tokens y specs de diseño | Linters CSS/Tailwind | ❌ No | 🚫 PROHIBIDO |
+| **subagent-mobile** | Global | `apps/mobile/**` | Compilación, tests, simulador | ❌ No | 🚫 PROHIBIDO |
+| **subagent-sre** | Global | `infrastructure/monitoring/**`, alertas | Pruebas de estrés k6, inspección de métricas | ❌ No | 🚫 PROHIBIDO |
 | **subagent-automation** | Global | Workflows n8n, scripts de automatización | Ejecución local de flows n8n (MCP tools) | ❌ No | 🚫 PROHIBIDO |
-| **subagent-tech-writer** | Global | `docs/**`, `README.md`, guías de onboarding | Linters de documentación (`markdownlint`) | ❌ No | 🚫 PROHIBIDO |
 
 ---
 
 ## 4. Policy Interceptor (Interceptor de Comandos en Runtime)
+
+> [!NOTE]
+> **Estado real:** las reglas viven en `interceptor-rules.json` y `pre-write-guard.ts` y hoy solo las consume `runner.ts`. Ningún agente las ejecuta como hook de pre-ejecución; la protección efectiva en repos son los git hooks y `local-enforcer.mjs`. Ver `agent-adapters.md` §7.
 
 El **Policy Interceptor** valida de forma estática cualquier instrucción antes de su ejecución en el runtime o shell del sistema.
 
