@@ -170,6 +170,9 @@ Intercepta el contenido en memoria antes de persistir cualquier archivo a disco:
 * **Anti-Any Enforcement:** Bloquea el uso de `: any` o `<any>` en contratos DTO o interfaces tipadas.
 * **RSC Boundary Guard:** Detecta fugas de hooks de cliente (`useState`, `useEffect`) dentro de Server Components de Next.js (`page.tsx`, `layout.tsx`).
 
+### 6.1.1 Contract Lint (`scripts/contract-lint.mjs`)
+Valida los Briefing Contracts de `.genaryth/briefings/`: frontmatter YAML completo (`ticket`, `project_id`, `role`, `tier`, `authorized_scope`, `quality_gate`, `base_sha`, `status`, `return_path`), valores válidos, sin `{{placeholders}}` y `authorized_scope` disjunto entre contratos `OPEN`/`CLAIMED` del mismo `project_id` (comparación por segmentos de prefijo estático; conservadora). Un solape con `depends_on` es aviso. Briefings sin frontmatter = `LEGACY` (aviso; error con `--strict`). El self-test del runner lo cubre.
+
 ### 6.2 Multi-Agent Benchmark Runner (`runner.ts` & `harness-cli.sh`)
 CLI con **dos modos que miden cosas distintas**:
 

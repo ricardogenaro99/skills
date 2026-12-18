@@ -108,7 +108,7 @@ Antes de planificar sprints o despachar subagentes, clasificar el workspace seg�
 
 - El Orchestrator coordina 14 subagentes especializados repartidos en los Hilos 1 al 6.
 - **Modelo de Invocación:** definido por el adaptador del agente activo (herramienta de despacho, herencia de modelo y tier HIGH/MEDIUM/LOW) ([agent-adapters.md](references/agent-adapters.md)).
-- **Subagent Briefing Contract:** Todo subagente/Executor despachado debe recibir la plantilla compacta e inmutable de [subagent-briefing-contract.md](templates/subagent-briefing-contract.md). Para ejecución en paralelo entre agentes (herdr, worktrees) el contrato se persiste como archivo en `.genaryth/briefings/{{TICKET_ID}}.md`.
+- **Subagent Briefing Contract:** Todo subagente/Executor despachado debe recibir la plantilla compacta e inmutable de [subagent-briefing-contract.md](templates/subagent-briefing-contract.md), que abre con un frontmatter YAML validable. Antes de despachar contratos en paralelo, correr `node scripts/contract-lint.mjs` (campos completos, sin placeholders, `authorized_scope` disjunto). Para ejecución en paralelo entre agentes (herdr, worktrees) el contrato se persiste como archivo en `.genaryth/briefings/{{TICKET_ID}}.md`.
 - *Catálogo y matriz de hilos detallada:* Ver [subagents-catalog.md](references/subagents-catalog.md).
 
 ---

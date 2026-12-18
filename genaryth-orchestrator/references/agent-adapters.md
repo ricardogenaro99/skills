@@ -65,7 +65,7 @@ El harness (`interceptor-rules.json`, `pre-write-guard.ts`) es hoy una **librer�
 ## 8. Preparación para herdr (multiagente en paralelo)
 Estado: preparado, **no activado**. No hay flujo herdr probado; no inventar comandos.
 1. Un panel/worktree por Briefing Contract; cada uno toma `.genaryth/briefings/<TICKET>.md`.
-2. `authorized_scope` mutuamente disjuntos (ver Parallel-Dispatch Guardrail). Contratos sobre `packages/common/**` o `package.json` van en secuencia.
+2. `authorized_scope` mutuamente disjuntos (ver Parallel-Dispatch Guardrail), verificado con `node scripts/contract-lint.mjs --dir .genaryth/briefings` antes de despachar. Contratos sobre `packages/common/**` o `package.json` van en secuencia.
 3. Un worktree por panel para evitar colisiones de staging.
 4. El retorno (§6 del contrato) se escribe en `.genaryth/briefings/<TICKET>.result.md` además de reportarse al Orchestrator.
 5. Cuando se adopte herdr, documentar aquí el comando real de despacho y el hook de estado (`~/.claude/hooks/herdr-agent-state.sh` ya está instalado para Claude).

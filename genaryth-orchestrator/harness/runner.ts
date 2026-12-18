@@ -36,6 +36,8 @@ import {
 import { loadRules } from './rules-loader.mjs';
 // @ts-ignore: modulo JS sin tipos
 import { scanSecrets as enforcerScanSecrets } from './local-enforcer.mjs';
+// @ts-ignore: modulo JS sin tipos
+import { lintContracts } from '../scripts/contract-lint.mjs';
 
 // Resolve directory path
 const __filename = fileURLToPath(import.meta.url);
@@ -571,6 +573,43 @@ const SECRET_SAMPLES: Record<string, { real: string; placeholder?: string }> = {
   'Database URI with Credentials': { real: 'postgres' + '://admin:s3cr3tpw@db.internal.example', placeholder: 'postgres' + '://user:password@localhost' }
 };
 
+// ==========================================
+// TEST DE contract-lint (M-06)
+// ==========================================
+function contractFixture(o: Record<string, string> = {}, scope: string[] = ['apps/api/src/**']): string {
+  const f: Record<string, string> = { ticket: 'BE-01', project_id: 'P1', role: 'subagent-backend', tier: 'MEDIUM', base_sha: 'abc1234', status: 'OPEN', return_path: '.genaryth/briefings/BE-01.result.md', ...o };
+  const lines = ['---'];
+  for (const [k, v] of Object.entries(f)) if (v !== '') lines.push(`${k}: ${v}`);
+  lines.push('authorized_scope:', ...scope.map((x) => `  - ${x}`), 'quality_gate:', '  - pnpm test', '---', '', '# Contrato');
+  return lines.join('\n');
+}
+
+export function checkContractLint(): string[] {
+  const fails: string[] = [];
+  const run = (entries: Array<{ file: string; text: string }>, opts = {}) => lintContracts(entries, opts);
+  const expect = (cond: boolean, msg: string) => { if (!cond) fails.push(`[contract-lint] ${msg}`); };
+
+  expect(run([{ file: 'BE-01.md', text: contractFixture() }]).ok, 'un contrato válido debe pasar');
+  expect(!run([{ file: 'BE-01.md', text: contractFixture({ base_sha: '' }) }]).ok, 'debe fallar si falta un campo obligatorio');
+  expect(!run([{ file: 'BE-01.md', text: contractFixture({ tier: 'ULTRA' }) }]).ok, 'debe fallar con tier inválido');
+  expect(!run([{ file: 'BE-02.md', text: contractFixture() }]).ok, 'debe fallar si ticket no coincide con el archivo');
+  expect(!run([{ file: 'BE-01.md', text: contractFixture({ return_path: '{{RETURN_PATH}}' }) }]).ok, 'debe fallar con placeholders sin rellenar');
+  const A = { file: 'BE-01.md', text: contractFixture({}, ['apps/api/**']) };
+  const overlap = { file: 'BE-02.md', text: contractFixture({ ticket: 'BE-02' }, ['apps/api/src/**']) };
+  const disjoint = { file: 'FED-01.md', text: contractFixture({ ticket: 'FED-01' }, ['apps/web/**']) };
+  const lookalike = { file: 'DOC-01.md', text: contractFixture({ ticket: 'DOC-01' }, ['apps/api-docs/**']) };
+  expect(!run([A, overlap]).ok, 'debe fallar con scopes solapados del mismo proyecto');
+  expect(run([A, disjoint, lookalike]).ok, 'scopes disjuntos (incl. apps/api vs apps/api-docs) deben pasar');
+  expect(run([A, { ...overlap, text: contractFixture({ ticket: 'BE-02', project_id: 'P2' }, ['apps/api/src/**']) }]).ok, 'mismo scope en proyectos distintos debe pasar');
+  expect(run([A, { ...overlap, text: contractFixture({ ticket: 'BE-02', status: 'DONE' }, ['apps/api/src/**']) }]).ok, 'un contrato DONE no cuenta para el solape');
+  const seq = run([A, { ...overlap, text: contractFixture({ ticket: 'BE-02' }, ['apps/api/src/**']).replace('status: OPEN', 'status: OPEN\ndepends_on: [BE-01]') }]);
+  expect(seq.ok && seq.warnings.length > 0, 'solape con depends_on debe ser aviso, no error');
+  const legacy = run([{ file: 'OLD-01.md', text: '# Contrato viejo sin frontmatter' }]);
+  expect(legacy.ok && legacy.legacy.length === 1, 'un briefing sin frontmatter es LEGACY (aviso)');
+  expect(!run([{ file: 'OLD-01.md', text: '# viejo' }], { strict: true }).ok, 'LEGACY debe fallar con --strict');
+  return fails;
+}
+
 /** Verifica que guard, enforcer y JSON no divergen. Devuelve la lista de fallos (vacia = OK). */
 export function checkRulesConsistency(): string[] {
   const fails: string[] = [];
@@ -726,10 +765,10 @@ async function main() {
   // Test anti-divergencia (M-02): guard, enforcer y JSON deben coincidir.
   let rulesConsistent = true;
   if (!live) {
-    const fails = checkRulesConsistency();
+    const fails = [...checkRulesConsistency(), ...checkContractLint()];
     rulesConsistent = fails.length === 0;
     if (rulesConsistent) {
-      console.log(`${colors.green}✔ Reglas unificadas: guard y enforcer coinciden con interceptor-rules.json.${colors.reset}`);
+      console.log(`${colors.green}✔ Reglas unificadas (guard/enforcer = JSON) y contract-lint verificados.${colors.reset}`);
     } else {
       console.log(`${colors.red}✖ Divergencia de reglas (${fails.length}):${colors.reset}`);
       for (const f of fails) console.log(`  ${colors.red}↳${colors.reset} ${f}`);

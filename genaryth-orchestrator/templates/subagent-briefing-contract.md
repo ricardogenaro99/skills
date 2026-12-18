@@ -1,5 +1,38 @@
 # Subagent Briefing Contract (Plantilla Inmutable de Despacho Técnico)
 
+## Frontmatter validable (obligatorio desde M-06)
+El contrato persistido en `.genaryth/briefings/<TICKET>.md` abre con este frontmatter YAML. Lo valida `scripts/contract-lint.mjs` (campos completos, sin `{{placeholders}}`, `authorized_scope` disjunto entre contratos abiertos del mismo proyecto). Subconjunto de YAML admitido: `clave: valor`, listas con `- item` y listas en línea `[a, b]`.
+
+| Campo | Obligatorio | Valores / notas |
+| :--- | :---: | :--- |
+| `ticket` | ✅ | Igual al nombre del archivo (`BE-01` ⇒ `BE-01.md`) |
+| `project_id` | ✅ | ID del proyecto; el solapamiento se evalúa solo dentro del mismo `project_id` |
+| `role` | ✅ | Subagente (`subagent-backend`, ...) |
+| `tier` | ✅ | `HIGH` \| `MEDIUM` \| `LOW` |
+| `authorized_scope` | ✅ | Lista de globs (`apps/api/src/**`) |
+| `quality_gate` | ✅ | Lista de comandos con Exit Code 0 |
+| `base_sha` | ✅ | SHA desde el que parte el trabajo |
+| `status` | ✅ | `OPEN` \| `CLAIMED` \| `DONE` (claim: M-10) |
+| `return_path` | ✅ | Dónde escribir el retorno (`.genaryth/briefings/<TICKET>.result.md`) |
+| `owner`, `worktree`, `depends_on`, `branch` | opcional | `depends_on`: lista de tickets; un solape con un contrato del que depende es aviso, no error |
+
+```yaml
+---
+ticket: {{TICKET_ID}}
+project_id: {{PROJECT_ID}}
+role: {{SUBAGENT_TYPE}}
+tier: MEDIUM
+authorized_scope:
+  - {{AUTHORIZED_SCOPE_PATH}}/**
+quality_gate:
+  - {{QUALITY_GATE_COMMAND}}
+base_sha: {{BASE_SHA}}
+status: OPEN
+return_path: .genaryth/briefings/{{TICKET_ID}}.result.md
+---
+```
+Los `{{...}}` de esta plantilla se rellenan al instanciarla; el linter rechaza cualquiera que quede. Los briefings antiguos sin frontmatter se reportan como `LEGACY` (aviso, no error) hasta que se migren.
+
 ```markdown
 # 🏛️ CONTRATO DE MISIÓN TÉCNICA — GENARYTH VENTURE STUDIO
 **Proyecto:** {{PROJECT_NAME}} (ID: `{{PROJECT_ID}}`)
