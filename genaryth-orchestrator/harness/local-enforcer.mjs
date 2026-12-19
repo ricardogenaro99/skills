@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loadRules, findSecret } from './rules-loader.mjs';
+import { loadRules, findSecretLines } from './rules-loader.mjs';
 
 /**
  * Genaryth Autonomous Squad Framework (GASF v2.0)
@@ -19,12 +19,17 @@ const RULES = loadRules();
 export function scanSecrets(content, relPath = '') {
   const out = [];
   for (const sec of RULES.secrets) {
-    if (findSecret(sec, content)) {
-      out.push({ file: relPath, category: 'SECRET_LEAK', rule: sec.name, message: `Detectado potencial secreto hardcodeado (${sec.name}).` });
+    const lines = findSecretLines(sec, content);
+    if (lines.length > 0) {
+      const where = lines.length > 5 ? `${lines.slice(0, 5).join(', ')} y ${lines.length - 5} mas` : lines.join(', ');
+      out.push({ file: relPath, category: 'SECRET_LEAK', rule: sec.name, message: `Detectado potencial secreto hardcodeado (${sec.name}) en linea(s) ${where}.` });
     }
   }
   return out;
 }
+
+/** Directiva 'use client' con comillas simples o dobles, al inicio de una linea. */
+export const USE_CLIENT = /^\s*['"]use client['"]/m;
 
 const IGNORED_DIRS = new Set([
   'node_modules',
@@ -37,7 +42,7 @@ const IGNORED_DIRS = new Set([
   '.turbo'
 ]);
 
-const SCANNABLE_EXTS = new Set([
+export const SCANNABLE_EXTS = new Set([
   '.ts',
   '.tsx',
   '.js',
@@ -47,7 +52,19 @@ const SCANNABLE_EXTS = new Set([
   '.env',
   '.yml',
   '.yaml',
-  '.sql'
+  '.sql',
+  '.sh',
+  '.bash',
+  '.zsh',
+  '.py',
+  '.tf',
+  '.tfvars',
+  '.toml',
+  '.ini',
+  '.cfg',
+  '.properties',
+  '.md',
+  '.mdx'
 ]);
 
 function getStagedFiles() {
@@ -139,7 +156,7 @@ function runAudit({ stagedOnly = false } = {}) {
     }
 
     // D. React Server Component boundary check
-    if ((relPath.includes('/app/') && (relPath.endsWith('page.tsx') || relPath.endsWith('layout.tsx'))) && !content.includes("'use client'")) {
+    if ((relPath.includes('/app/') && (relPath.endsWith('page.tsx') || relPath.endsWith('layout.tsx'))) && !USE_CLIENT.test(content)) {
       const clientHooks = ['useState', 'useEffect', 'useLayoutEffect', 'useReducer'];
       for (const hook of clientHooks) {
         if (new RegExp(`\\b${hook}\\s*\\(`).test(content)) {

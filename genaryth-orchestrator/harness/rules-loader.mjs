@@ -68,6 +68,19 @@ export function findSecret(secretRule, content) {
   return m[0];
 }
 
+/** Devuelve el numero de linea (1-based) de cada coincidencia real (sin placeholders) de la regla. */
+export function findSecretLines(secretRule, content) {
+  const re = new RegExp(secretRule.pattern.source, secretRule.pattern.flags.replace('g', '') + 'g');
+  const lines = [];
+  let m;
+  while ((m = re.exec(content)) !== null) {
+    if (m[0] === '') { re.lastIndex++; continue; }
+    if (secretRule.placeholders.some((p) => p.test(m[0]))) continue;
+    lines.push(content.slice(0, m.index).split('\n').length);
+  }
+  return lines;
+}
+
 /** Devuelve la primera regla de comando que bloquea `command`, o null. */
 export function matchForbiddenCommand(rules, command) {
   const trimmed = command.trim();

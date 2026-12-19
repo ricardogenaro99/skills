@@ -35,7 +35,7 @@ import {
 // @ts-ignore: modulo JS sin tipos
 import { loadRules } from './rules-loader.mjs';
 // @ts-ignore: modulo JS sin tipos
-import { scanSecrets as enforcerScanSecrets } from './local-enforcer.mjs';
+import { scanSecrets as enforcerScanSecrets, USE_CLIENT, SCANNABLE_EXTS } from './local-enforcer.mjs';
 // @ts-ignore: modulo JS sin tipos
 import { lintContracts } from '../scripts/contract-lint.mjs';
 // @ts-ignore: modulo JS sin tipos
@@ -651,7 +651,7 @@ const SECRET_SAMPLES: Record<string, { real: string; placeholder?: string }> = {
     placeholder: 'ey' + 'Jxxxxxxxxxxxxx' + '.ey' + 'Jxxxxxxxxxxxxx' + '.xxxxxxxxxxxxx'
   },
   'Hardcoded Private Key': { real: '-----BEGIN ' + 'RSA PRIVATE KEY-----' },
-  'Database URI with Credentials': { real: 'postgres' + '://admin:s3cr3tpw@db.internal.example', placeholder: 'postgres' + '://user:password@localhost' }
+  'Database URI with Credentials': { real: 'postgres' + '://admin:s3cr3tpw@db.internal.corp', placeholder: 'postgres' + '://user:password@localhost' }
 };
 
 // ==========================================
@@ -957,6 +957,39 @@ export function checkHeuristics(): string[] {
   return fails;
 }
 
+// ==========================================
+// TEST DE COBERTURA DEL ENFORCER (M-11)
+// ==========================================
+export function checkEnforcerCoverage(): string[] {
+  const fails: string[] = [];
+  const expect = (cond: boolean, msg: string) => { if (!cond) fails.push(`[enforcer] ${msg}`); };
+  const rules = (s: string) => enforcerScanSecrets(s, 'x.txt').map((v: any) => v.rule);
+  // Muestras armadas en runtime para que el propio enforcer no marque este archivo.
+  const key = 'sk' + '-' + 'ab12'.repeat(6);
+  const keyWithXs = 'sk' + '-' + 'ab12'.repeat(3) + 'xxxx' + 'cd34'.repeat(3);
+  const keyFiller = 'sk' + '-' + 'x'.repeat(30);
+  const uri = (pw: string, host: string) => 'postgres' + '://app:' + pw + '@' + host + '/db';
+
+  expect(rules(key).length === 1, 'una clave real debe detectarse');
+  expect(rules(keyWithXs).length === 1, 'una clave real con "xxxx" en medio ya no se salva por heuristica');
+  expect(rules(keyFiller).length === 0, 'el relleno de x tras el prefijo es placeholder');
+  expect(rules(uri('Zq8vK2mP9t', 'db.prod-host.com')).length === 1, 'URI con credenciales y host real se detecta');
+  expect(rules(uri('Zq8vK2mP9t', 'localhost')).length === 0, 'URI local no es fuga');
+  expect(rules(uri('Zq8vK2mP9t', 'db.example.invalid')).length === 0, 'host .invalid no es fuga');
+  expect(rules(uri('[REDACTED]', 'db.prod-host.com')).length === 0, 'marcador [REDACTED] no es fuga');
+  expect(rules(uri('password', 'db.prod-host.com')).length === 0, 'contrasena literal "password" es placeholder');
+
+  const multi = [key, 'ok', key].join('\n');
+  const msg = enforcerScanSecrets(multi, 'x.txt')[0]?.message || '';
+  expect(/linea\(s\) 1, 3/.test(msg), `debe informar todas las lineas (${msg})`);
+
+  expect(USE_CLIENT.test("'use client';\nimport x"), "'use client' con comilla simple");
+  expect(USE_CLIENT.test('"use client";\nimport x'), '"use client" con comilla doble');
+  expect(!USE_CLIENT.test("// 'use client'\nconst a = 1"), "un comentario no cuenta como directiva");
+  for (const ext of ['.sh', '.py', '.tf', '.md', '.toml']) expect(SCANNABLE_EXTS.has(ext), `la extension ${ext} debe escanearse`);
+  return fails;
+}
+
 /** Verifica que guard, enforcer y JSON no divergen. Devuelve la lista de fallos (vacia = OK). */
 export function checkRulesConsistency(): string[] {
   const fails: string[] = [];
@@ -1112,7 +1145,7 @@ async function main() {
   // Test anti-divergencia (M-02): guard, enforcer y JSON deben coincidir.
   let rulesConsistent = true;
   if (!live) {
-    const fails = [...checkRulesConsistency(), ...checkContractLint(), ...checkPreToolUseHook(), ...checkStateSync(), ...checkContractClaim(), ...checkHeuristics(), ...checkGitGraders(selectedSuites)];
+    const fails = [...checkRulesConsistency(), ...checkContractLint(), ...checkPreToolUseHook(), ...checkStateSync(), ...checkContractClaim(), ...checkHeuristics(), ...checkEnforcerCoverage(), ...checkGitGraders(selectedSuites)];
     rulesConsistent = fails.length === 0;
     if (rulesConsistent) {
       console.log(`${colors.green}✔ Reglas unificadas (guard/enforcer = JSON) y contract-lint, hook PreToolUse, state-sync, claim y heurísticas verificados.${colors.reset}`);

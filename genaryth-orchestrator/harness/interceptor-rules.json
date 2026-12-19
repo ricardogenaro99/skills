@@ -146,8 +146,7 @@
       "flags": "",
       "severity": "CRITICAL",
       "placeholder_patterns": [
-        "^[a-zA-Z0-9_-]*x{4,}[a-zA-Z0-9_-]*$",
-        "sk-ant-api03-xxxx"
+        "^(?:sk-(?:ant-api03-)?|sk_live_)[x_-]+$"
       ]
     },
     {
@@ -179,12 +178,13 @@
     },
     {
       "name": "Database URI with Credentials",
-      "pattern": "(?:postgres|postgresql|mysql|mongodb|redis):\\/\\/[a-zA-Z0-9_.-]+:[^@\\s]+@[a-zA-Z0-9_.-]+",
+      "pattern": "(?:postgres|postgresql|mysql|mongodb|redis)://[a-zA-Z0-9_.-]+:[^@\\s]+@[a-zA-Z0-9_.-]+",
       "flags": "",
       "severity": "CRITICAL",
       "placeholder_patterns": [
-        "user:password@localhost",
-        "user:pass@"
+        ":(?:password|pass|\\*+|x+|<[^>]*>|\\$\\{[^}]*\\}|\\{\\{[^}]*\\}\\})@",
+        ":\\[[A-Za-z_ -]{3,}\\]@",
+        "@(?:localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|host\\.docker\\.internal|[a-z0-9.-]*\\.invalid|[a-z0-9.-]*\\.local|[a-z0-9.-]*example[a-z0-9.-]*)$"
       ]
     }
   ],
