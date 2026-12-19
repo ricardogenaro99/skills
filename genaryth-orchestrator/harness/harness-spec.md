@@ -210,6 +210,12 @@ Fase B (enforcing): quitar `GENARYTH_HOOK_MODE=log` tras revisar el log con un s
 ### 6.1.3 Heuristics Select (`scripts/heuristics-select.mjs`)
 Elige las 2-3 heurísticas a inyectar en el §4 del contrato. Fuentes: `references/heuristics-catalog.json` (ENTERPRISE_GLOBAL, 30 heurísticas migradas de los subagentes con sus etiquetas de `stack`) y el `.genaryth/learnings.json` del proyecto. Una heurística con stack que el proyecto no usa nunca se incluye (el stack se infiere de `tech_stack`/`stack` en `state.json` o se pasa con `--stack`); la mejor lección propia del repo ocupa siempre un hueco. Sin coincidencias devuelve vacío. Cubierto por el self-test.
 
+### 6.1.3b Cobertura del enforcer
+`local-enforcer.mjs` escanea código, configuración, scripts (`.sh`, `.py`, `.tf`) y documentación (`.md`, `.mdx`). Cada regla informa todas las líneas con coincidencia. Los falsos positivos se resuelven con `placeholder_patterns` explícitos en `interceptor-rules.json` (relleno `x` tras el prefijo, hosts `localhost`/`.invalid`/`example`, marcadores `[REDACTED]`), nunca con heurísticas amplias. Cubierto por `checkEnforcerCoverage()` en el self-test.
+
+### 6.1.3c Config por proyecto del enforcer
+`local-enforcer.mjs` lee `<proyecto>/.genaryth/project-harness-config.json` (plantilla: `templates/project-harness-config.json`). Sin archivo se comporta como antes (todo activo). Claves: `enabled`, `enforceHexagonalDomainPurity`, `enforceNoAnyInDtos`, `enforceRscBoundaries`, `blockSecretLeaks` (booleanos), `customForbiddenImports` (lista que reemplaza la lista fija de NestJS/Prisma/TypeORM/Express/Fastify) e `ignorePaths`. Una clave desconocida, un tipo incorrecto o un JSON roto hace fallar el enforcer con exit 2 y un mensaje claro. No hay perfiles por stack: los flags y `customForbiddenImports` bastan. `gitSafeguards` se admite pero lo consumen otras herramientas. Cubierto por `checkEnforcerConfig()`.
+
 ### 6.1.4 Gate local del repo (`scripts/check.sh`)
 Corre el self-test del harness y `local-enforcer.mjs`. `scripts/check.sh --install` lo instala como `pre-push` de este clon (no pisa un pre-push ajeno). No hay GitHub Actions: el gate es local, por decisión del Tech Lead.
 
