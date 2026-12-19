@@ -19,6 +19,8 @@
       "blockWildcardStaging": true,
       "blockCommitFlagA": true,
       "blockDirectPush": true
-    }
-  }
+    },
+    "ignorePaths": []
+  },
+  "_ubicacion": "Copiar a <proyecto>/.genaryth/project-harness-config.json. Sin archivo, local-enforcer usa estos mismos valores por defecto. Claves desconocidas o tipos incorrectos hacen fallar el enforcer (exit 2). ignorePaths: carpetas o archivos (relativos a la raiz) que no se auditan, p. ej. [\"archive\"]."
 }

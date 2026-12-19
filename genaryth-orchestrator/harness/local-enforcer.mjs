@@ -93,9 +93,117 @@ function getAllTrackedFiles(dir, fileList = []) {
   return fileList;
 }
 
+export const DEFAULT_CONFIG = Object.freeze({
+  enabled: true,
+  enforceHexagonalDomainPurity: true,
+  enforceNoAnyInDtos: true,
+  enforceRscBoundaries: true,
+  blockSecretLeaks: true,
+  customForbiddenImports: ['@nestjs/', '@prisma/client', 'typeorm', 'express', 'fastify'],
+  ignorePaths: []
+});
+
+const BOOL_FLAGS = ['enabled', 'enforceHexagonalDomainPurity', 'enforceNoAnyInDtos', 'enforceRscBoundaries', 'blockSecretLeaks'];
+const CONFIG_FILE = path.join('.genaryth', 'project-harness-config.json');
+
+/** Valida el bloque `harness` de la config del proyecto. Devuelve { cfg, errors }. */
+export function resolveConfig(raw) {
+  const errors = [];
+  const cfg = { ...DEFAULT_CONFIG, customForbiddenImports: [...DEFAULT_CONFIG.customForbiddenImports], ignorePaths: [] };
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { cfg, errors: ['la config debe ser un objeto JSON'] };
+  const h = raw.harness;
+  if (h === undefined) return { cfg, errors: ['falta el bloque "harness"'] };
+  if (h === null || typeof h !== 'object' || Array.isArray(h)) return { cfg, errors: ['"harness" debe ser un objeto'] };
+  const known = new Set([...BOOL_FLAGS, 'customForbiddenImports', 'ignorePaths', 'gitSafeguards']);
+  for (const k of Object.keys(h)) if (!known.has(k)) errors.push(`clave desconocida "harness.${k}"`);
+  for (const k of BOOL_FLAGS) {
+    if (k in h) { if (typeof h[k] === 'boolean') cfg[k] = h[k]; else errors.push(`"harness.${k}" debe ser true o false`); }
+  }
+  for (const k of ['customForbiddenImports', 'ignorePaths']) {
+    if (k in h) {
+      if (Array.isArray(h[k]) && h[k].every((x) => typeof x === 'string' && x.length > 0)) cfg[k] = [...h[k]];
+      else errors.push(`"harness.${k}" debe ser una lista de textos no vacios`);
+    }
+  }
+  return { cfg, errors };
+}
+
+/** Lee `<root>/.genaryth/project-harness-config.json`. Sin archivo: valores por defecto (comportamiento previo). */
+export function loadProjectConfig(rootDir) {
+  const file = path.join(rootDir, CONFIG_FILE);
+  if (!fs.existsSync(file)) return { cfg: { ...DEFAULT_CONFIG }, errors: [], source: null };
+  let raw;
+  try { raw = JSON.parse(fs.readFileSync(file, 'utf-8')); } catch (e) { return { cfg: { ...DEFAULT_CONFIG }, errors: [`JSON invalido: ${e.message}`], source: file }; }
+  return { ...resolveConfig(raw), source: file };
+}
+
+/** Audita el contenido de UN archivo segun la config del proyecto. Devuelve las violaciones. */
+export function auditContent(relPath, content, cfg = DEFAULT_CONFIG) {
+  const out = [];
+  {
+    // A. Escaneo de secretos
+    if (cfg.blockSecretLeaks) out.push(...scanSecrets(content, relPath));
+
+    // B. Hexagonal Boundary (dominio puro no debe importar infraestructura)
+    if (cfg.enforceHexagonalDomainPurity && (relPath.includes('/domain/') || relPath.includes('/entities/'))) {
+      const badImports = cfg.customForbiddenImports;
+      for (const imp of badImports) {
+        if (content.includes(`from '${imp}`) || content.includes(`from "${imp}`)) {
+          out.push({
+            file: relPath,
+            category: 'ARCHITECTURAL_BOUNDARY',
+            rule: `HEXAGONAL_PURITY:${imp}`,
+            message: `Módulo de dominio puro no debe importar infraestructura (${imp}).`
+          });
+        }
+      }
+    }
+
+    // C. Anti-Any en DTOs y Contratos
+    if (cfg.enforceNoAnyInDtos && (relPath.endsWith('.dto.ts') || relPath.endsWith('.contract.ts'))) {
+      if (/(:\s*any\b|<any>|\bas\s+any\b)/.test(content)) {
+        out.push({
+          file: relPath,
+          category: 'TYPE_SAFETY',
+          rule: 'NO_ANY_IN_DTOS',
+          message: `Uso no autorizado de tipo 'any' en contrato DTO.`
+        });
+      }
+    }
+
+    // D. React Server Component boundary check
+    if (cfg.enforceRscBoundaries && (relPath.includes('/app/') && (relPath.endsWith('page.tsx') || relPath.endsWith('layout.tsx'))) && !USE_CLIENT.test(content)) {
+      const clientHooks = ['useState', 'useEffect', 'useLayoutEffect', 'useReducer'];
+      for (const hook of clientHooks) {
+        if (new RegExp(`\\b${hook}\\s*\\(`).test(content)) {
+          out.push({
+            file: relPath,
+            category: 'ARCHITECTURAL_BOUNDARY',
+            rule: 'RSC_CLIENT_HOOK_LEAK',
+            message: `Server Component invoca '${hook}'. Extrae a Client Island ('use client').`
+          });
+        }
+      }
+    }
+  }
+  return out;
+}
+
 function runAudit({ stagedOnly = false } = {}) {
   const rootDir = process.cwd();
   console.log('\x1b[1m\x1b[36m%s\x1b[0m', '🛡️  [GENARYTH LOCAL HARNESS] Verificando integridad de repositorio...');
+
+  const { cfg, errors: cfgErrors, source } = loadProjectConfig(rootDir);
+  if (cfgErrors.length > 0) {
+    console.error('\x1b[1m\x1b[31m%s\x1b[0m', `❌ [CONFIG INVALIDA] ${path.relative(rootDir, source)}:`);
+    for (const e of cfgErrors) console.error(`   • ${e}`);
+    process.exit(2);
+  }
+  if (source) console.log(`   Config de proyecto: ${path.relative(rootDir, source)}`);
+  if (!cfg.enabled) {
+    console.log('   ⏸️  Harness deshabilitado por la config del proyecto (harness.enabled = false).');
+    return true;
+  }
 
   let filesToScan = [];
   if (stagedOnly) {
@@ -115,6 +223,7 @@ function runAudit({ stagedOnly = false } = {}) {
 
   for (const filePath of filesToScan) {
     const relPath = path.relative(rootDir, filePath);
+    if (cfg.ignorePaths.some((ig) => relPath === ig || relPath.startsWith(ig.replace(/\/?$/, '/')))) continue;
     // Ignorar lockfiles o minificados
     if (relPath.endsWith('pnpm-lock.yaml') || relPath.endsWith('package-lock.json')) continue;
 
@@ -125,50 +234,7 @@ function runAudit({ stagedOnly = false } = {}) {
       continue;
     }
 
-    // A. Escaneo de secretos
-    violations.push(...scanSecrets(content, relPath));
-
-    // B. Hexagonal Boundary (dominio puro no debe importar infraestructura)
-    if (relPath.includes('/domain/') || relPath.includes('/entities/')) {
-      const badImports = ['@nestjs/', '@prisma/client', 'typeorm', 'express', 'fastify'];
-      for (const imp of badImports) {
-        if (content.includes(`from '${imp}`) || content.includes(`from "${imp}`)) {
-          violations.push({
-            file: relPath,
-            category: 'ARCHITECTURAL_BOUNDARY',
-            rule: `HEXAGONAL_PURITY:${imp}`,
-            message: `Módulo de dominio puro no debe importar infraestructura (${imp}).`
-          });
-        }
-      }
-    }
-
-    // C. Anti-Any en DTOs y Contratos
-    if (relPath.endsWith('.dto.ts') || relPath.endsWith('.contract.ts')) {
-      if (/(:\s*any\b|<any>|\bas\s+any\b)/.test(content)) {
-        violations.push({
-          file: relPath,
-          category: 'TYPE_SAFETY',
-          rule: 'NO_ANY_IN_DTOS',
-          message: `Uso no autorizado de tipo 'any' en contrato DTO.`
-        });
-      }
-    }
-
-    // D. React Server Component boundary check
-    if ((relPath.includes('/app/') && (relPath.endsWith('page.tsx') || relPath.endsWith('layout.tsx'))) && !USE_CLIENT.test(content)) {
-      const clientHooks = ['useState', 'useEffect', 'useLayoutEffect', 'useReducer'];
-      for (const hook of clientHooks) {
-        if (new RegExp(`\\b${hook}\\s*\\(`).test(content)) {
-          violations.push({
-            file: relPath,
-            category: 'ARCHITECTURAL_BOUNDARY',
-            rule: 'RSC_CLIENT_HOOK_LEAK',
-            message: `Server Component invoca '${hook}'. Extrae a Client Island ('use client').`
-          });
-        }
-      }
-    }
+    violations.push(...auditContent(relPath, content, cfg));
   }
 
   if (violations.length > 0) {

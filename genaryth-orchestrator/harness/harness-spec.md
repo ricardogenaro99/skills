@@ -213,6 +213,9 @@ Elige las 2-3 heurísticas a inyectar en el §4 del contrato. Fuentes: `referenc
 ### 6.1.3b Cobertura del enforcer
 `local-enforcer.mjs` escanea código, configuración, scripts (`.sh`, `.py`, `.tf`) y documentación (`.md`, `.mdx`). Cada regla informa todas las líneas con coincidencia. Los falsos positivos se resuelven con `placeholder_patterns` explícitos en `interceptor-rules.json` (relleno `x` tras el prefijo, hosts `localhost`/`.invalid`/`example`, marcadores `[REDACTED]`), nunca con heurísticas amplias. Cubierto por `checkEnforcerCoverage()` en el self-test.
 
+### 6.1.3c Config por proyecto del enforcer
+`local-enforcer.mjs` lee `<proyecto>/.genaryth/project-harness-config.json` (plantilla: `templates/project-harness-config.json`). Sin archivo se comporta como antes (todo activo). Claves: `enabled`, `enforceHexagonalDomainPurity`, `enforceNoAnyInDtos`, `enforceRscBoundaries`, `blockSecretLeaks` (booleanos), `customForbiddenImports` (lista que reemplaza la lista fija de NestJS/Prisma/TypeORM/Express/Fastify) e `ignorePaths`. Una clave desconocida, un tipo incorrecto o un JSON roto hace fallar el enforcer con exit 2 y un mensaje claro. No hay perfiles por stack: los flags y `customForbiddenImports` bastan. `gitSafeguards` se admite pero lo consumen otras herramientas. Cubierto por `checkEnforcerConfig()`.
+
 ### 6.2 Multi-Agent Benchmark Runner (`runner.ts` & `harness-cli.sh`)
 CLI con **dos modos que miden cosas distintas**:
 
