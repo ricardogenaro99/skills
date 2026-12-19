@@ -210,6 +210,9 @@ Fase B (enforcing): quitar `GENARYTH_HOOK_MODE=log` tras revisar el log con un s
 ### 6.1.3 Heuristics Select (`scripts/heuristics-select.mjs`)
 Elige las 2-3 heurísticas a inyectar en el §4 del contrato. Fuentes: `references/heuristics-catalog.json` (ENTERPRISE_GLOBAL, 30 heurísticas migradas de los subagentes con sus etiquetas de `stack`) y el `.genaryth/learnings.json` del proyecto. Una heurística con stack que el proyecto no usa nunca se incluye (el stack se infiere de `tech_stack`/`stack` en `state.json` o se pasa con `--stack`); la mejor lección propia del repo ocupa siempre un hueco. Sin coincidencias devuelve vacío. Cubierto por el self-test.
 
+### 6.1.4 Gate local del repo (`scripts/check.sh`)
+Corre el self-test del harness y `local-enforcer.mjs`. `scripts/check.sh --install` lo instala como `pre-push` de este clon (no pisa un pre-push ajeno). No hay GitHub Actions: el gate es local, por decisión del Tech Lead.
+
 ### 6.2 Multi-Agent Benchmark Runner (`runner.ts` & `harness-cli.sh`)
 CLI con **dos modos que miden cosas distintas**:
 
